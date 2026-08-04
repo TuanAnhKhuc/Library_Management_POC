@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { BookMarked, XCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import ApprovalIndicator from "../components/ApprovalIndicator";
 import AppShell from "../components/AppShell";
-import AutoApproveBadge from "../components/AutoApproveBadge";
 import Badge from "../components/Badge";
 import ConfirmButton from "../components/ConfirmButton";
 import Table from "../components/Table";
@@ -70,7 +70,7 @@ export default function MyLoans() {
           {
             key: "auto_approve",
             header: "Duyệt",
-            render: (l) => (l.status === "requested" ? <AutoApproveBadge autoApproveAt={l.auto_approve_at} /> : "—"),
+            render: (l) => <ApprovalIndicator loan={l} />,
           },
           { key: "due_at", header: "Hạn trả", render: (l) => l.due_at ?? "—" },
           {

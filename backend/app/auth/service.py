@@ -64,7 +64,7 @@ def require_roles(*roles: UserRole):
     Depends(require_roles(UserRole.admin, UserRole.librarian))."""
 
     def _check(current_user: User = Depends(get_current_user)) -> User:
-        if current_user.role not in roles:
+        if current_user.effective_role not in roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions"
             )

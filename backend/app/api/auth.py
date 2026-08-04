@@ -57,5 +57,14 @@ def login(
 
 
 @router.get("/me", response_model=UserOut)
-def me(current_user: User = Depends(get_current_user)) -> User:
-    return current_user
+def me(current_user: User = Depends(get_current_user)) -> UserOut:
+    is_elevated = current_user.effective_role != current_user.role
+    return UserOut(
+        id=current_user.id,
+        email=current_user.email,
+        display_name=current_user.display_name,
+        role=current_user.effective_role,
+        is_active=current_user.is_active,
+        base_role=current_user.role if is_elevated else None,
+        temp_role_expires_at=current_user.temp_role_expires_at if is_elevated else None,
+    )

@@ -1,12 +1,32 @@
 import { useEffect, useState } from "react";
-import { Lock, PauseCircle, PlayCircle, Plus, Settings2, Trash2, Unlock, UserCog } from "lucide-react";
+import {
+  Lock,
+  PauseCircle,
+  PlayCircle,
+  Plus,
+  Settings2,
+  ShieldPlus,
+  Trash2,
+  Undo2,
+  Unlock,
+  UserCog,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import Badge from "../components/Badge";
 import ConfirmButton from "../components/ConfirmButton";
 import Pagination from "../components/Pagination";
 import Table from "../components/Table";
-import { AdminUser, UserRole, deleteAdminUser, listAdminUsers, updateAdminUser } from "../lib/api";
+import TempRoleBadge from "../components/TempRoleBadge";
+import {
+  AdminUser,
+  UserRole,
+  deleteAdminUser,
+  grantTempRole,
+  listAdminUsers,
+  revokeTempRole,
+  updateAdminUser,
+} from "../lib/api";
 
 const roleLabel: Record<UserRole, string> = {
   admin: "Admin",
@@ -77,6 +97,41 @@ export default function AdminUsers() {
     }
   }
 
+  async function handleGrantTempRole(user: AdminUser) {
+    const roleInput = window.prompt(
+      `Cấp tạm vai trò nào cho ${user.display_name}? (${Object.keys(roleLabel).join("/")})`,
+      "admin"
+    );
+    if (!roleInput) return;
+    const role = roleInput.trim().toLowerCase() as UserRole;
+    if (!(role in roleLabel)) {
+      setError(`Vai trò không hợp lệ: ${roleInput}`);
+      return;
+    }
+    const durationInput = window.prompt("Có hiệu lực trong bao nhiêu phút?", "60");
+    if (!durationInput) return;
+    const durationMinutes = Number(durationInput);
+    if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440) {
+      setError("Số phút phải từ 1 đến 1440 (24 giờ)");
+      return;
+    }
+    try {
+      await grantTempRole(user.id, role, durationMinutes);
+      reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Cấp quyền tạm thất bại");
+    }
+  }
+
+  async function handleRevokeTempRole(user: AdminUser) {
+    try {
+      await revokeTempRole(user.id);
+      reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Thu hồi quyền tạm thất bại");
+    }
+  }
+
   return (
     <AppShell>
       <div className="mb-6 flex items-center justify-between">
@@ -128,7 +183,16 @@ export default function AdminUsers() {
         columns={[
           { key: "display_name", header: "Tên", render: (u) => u.display_name },
           { key: "email", header: "Email", render: (u) => u.email },
-          { key: "role", header: "Vai trò", render: (u) => <Badge label={roleLabel[u.role]} tone={u.role} /> },
+          {
+            key: "role",
+            header: "Vai trò",
+            render: (u) => (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge label={roleLabel[u.role]} tone={u.role} />
+                <TempRoleBadge tempRole={u.temp_role} expiresAt={u.temp_role_expires_at} />
+              </div>
+            ),
+          },
           {
             key: "account_status",
             header: "Tài khoản",
@@ -155,8 +219,29 @@ export default function AdminUsers() {
           {
             key: "actions",
             header: "",
-            render: (u) => (
+            render: (u) => {
+              const isElevated =
+                u.temp_role !== null &&
+                u.temp_role_expires_at !== null &&
+                new Date(u.temp_role_expires_at) > new Date();
+              return (
               <div className="flex flex-wrap gap-3">
+                {isElevated ? (
+                  <ConfirmButton
+                    label="Thu hồi quyền tạm"
+                    icon={Undo2}
+                    confirmMessage="Thu hồi quyền tạm ngay bây giờ?"
+                    onConfirm={() => handleRevokeTempRole(u)}
+                  />
+                ) : (
+                  <button
+                    onClick={() => handleGrantTempRole(u)}
+                    className="inline-flex items-center gap-1 text-sm text-slate-700 hover:underline"
+                  >
+                    <ShieldPlus size={14} />
+                    Tạm nâng quyền
+                  </button>
+                )}
                 <ConfirmButton
                   label={u.is_active ? "Khoá" : "Mở khoá"}
                   icon={u.is_active ? Lock : Unlock}
@@ -193,7 +278,8 @@ export default function AdminUsers() {
                   className="text-sm text-red-600 hover:underline"
                 />
               </div>
-            ),
+              );
+            },
           },
         ]}
       />

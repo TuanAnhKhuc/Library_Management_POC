@@ -264,6 +264,7 @@ def cancel_loan(db: Session, *, loan_id: int) -> Loan:
 _EAGER_LOAD = (
     joinedload(Loan.copy).joinedload(Copy.item),
     joinedload(Loan.member).joinedload(User.member_profile),
+    joinedload(Loan.processed_by),
 )
 
 

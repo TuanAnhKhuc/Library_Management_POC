@@ -1,5 +1,6 @@
 import {
   BookMarked,
+  Clock,
   ClipboardList,
   FolderTree,
   Home,
@@ -13,12 +14,19 @@ import {
 import { ReactNode, useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { getLoanPendingSummary } from "../lib/api";
+import { UserRole, getLoanPendingSummary } from "../lib/api";
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-md px-3 py-1.5 text-sm font-medium ${
     isActive ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
   }`;
+
+const roleLabel: Record<UserRole, string> = {
+  admin: "Admin",
+  librarian: "Cán bộ (Thủ thư)",
+  student: "Sinh viên",
+  staff: "Nhân viên",
+};
 
 const POLL_INTERVAL_MS = 25000;
 
@@ -68,6 +76,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
       </header>
+      {user?.base_role && (
+        <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-6 py-2 text-sm text-amber-800">
+          <Clock size={14} />
+          Đang tạm giữ quyền <strong>{roleLabel[user.role]}</strong> (gốc: {roleLabel[user.base_role]})
+          {user.temp_role_expires_at && (
+            <> — hết hạn lúc {new Date(user.temp_role_expires_at).toLocaleTimeString("vi-VN")}</>
+          )}
+        </div>
+      )}
       <nav className="flex gap-2 border-b border-slate-200 bg-white px-6 py-2">
         <NavLink to="/" end className={navLinkClass}>
           <span className="inline-flex items-center gap-1.5">

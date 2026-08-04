@@ -15,6 +15,7 @@ from app.schemas.loan import (
     LoanMemberSummary,
     LoanOut,
     LoanPendingSummary,
+    LoanProcessedBySummary,
     LoanRejectRequest,
     LoanReturnRequest,
     LoanWalkinCreate,
@@ -48,6 +49,13 @@ def _to_loan_out(loan: Loan) -> LoanOut:
         staff_note=loan.staff_note,
         auto_approve_at=loan.auto_approve_at,
         auto_approved=loan.auto_approved,
+        processed_by=LoanProcessedBySummary(
+            user_id=loan.processed_by.id,
+            display_name=loan.processed_by.display_name,
+            role=loan.processed_by.role,
+        )
+        if loan.processed_by is not None
+        else None,
     )
 
 
