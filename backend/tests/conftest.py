@@ -47,9 +47,18 @@ _RAW_SEARCH_INDEXES = [
 
 @pytest.fixture(scope="session", autouse=True)
 def _schema():
+    # Extension/hàm unaccent phải có TRƯỚC create_all(): ix_authors_name_normalized_trgm
+    # và ix_items_title_trgm đã được khai báo trùng trong __table_args__ của
+    # model (để alembic autogenerate nhận diện) nên create_all() cũng tự tạo
+    # 2 index đó — nếu gin_trgm_ops/immutable_unaccent chưa tồn tại thì
+    # create_all() sẽ lỗi ngay trên 1 DB sạch (không lộ ra trên máy dev vì
+    # postgres-test là container sống lâu dài, extension cài 1 lần rồi ở lại).
+    with engine.begin() as conn:
+        for stmt in _RAW_SEARCH_SETUP:
+            conn.execute(text(stmt))
     Base.metadata.create_all(engine)
     with engine.begin() as conn:
-        for stmt in _RAW_SEARCH_SETUP + _RAW_SEARCH_INDEXES:
+        for stmt in _RAW_SEARCH_INDEXES:
             conn.execute(text(stmt))
     yield
     Base.metadata.drop_all(engine)
