@@ -10,4 +10,5 @@ class ExtractedMetadataOut(BaseModel):
     abstract: str | None
     matched_author_ids: list[int]
     suggested_author_names: list[str]
+    created_author_names: list[str]
     source: str

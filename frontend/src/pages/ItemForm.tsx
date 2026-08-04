@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { BookPlus, Info, Loader2, Save, Wand2 } from "lucide-react";
+import { BookPlus, CheckCircle2, Info, Loader2, Save, Wand2 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import {
@@ -52,6 +52,7 @@ export default function ItemForm() {
   const [extracting, setExtracting] = useState(false);
   const [extractSource, setExtractSource] = useState<ExtractedMetadata["source"] | null>(null);
   const [suggestedAuthorNames, setSuggestedAuthorNames] = useState<string[]>([]);
+  const [createdAuthorNames, setCreatedAuthorNames] = useState<string[]>([]);
 
   useEffect(() => {
     listAuthors().then(setAuthors).catch(() => {});
@@ -83,6 +84,7 @@ export default function ItemForm() {
     setFile(selected);
     setExtractSource(null);
     setSuggestedAuthorNames([]);
+    setCreatedAuthorNames([]);
     if (!selected || selected.type !== "application/pdf") return;
 
     setExtracting(true);
@@ -98,7 +100,13 @@ export default function ItemForm() {
       if (result.matched_author_ids.length > 0) {
         setAuthorIds((prev) => Array.from(new Set([...prev, ...result.matched_author_ids])));
       }
+      if (result.created_author_names.length > 0) {
+        // DOI đã xác minh qua CrossRef có thể vừa tự tạo Author mới ở
+        // backend — nạp lại danh sách để checkbox tương ứng hiện ra.
+        listAuthors().then(setAuthors).catch(() => {});
+      }
       setSuggestedAuthorNames(result.suggested_author_names);
+      setCreatedAuthorNames(result.created_author_names);
       setExtractSource(result.source);
     } catch {
       // Trích xuất chỉ là hỗ trợ — thất bại thì thôi, nhập tay bình thường.
@@ -235,6 +243,12 @@ export default function ItemForm() {
               <span className="mt-2 flex items-center gap-1.5 text-xs text-indigo-700">
                 <Wand2 size={14} />
                 {extractionSourceLabel[extractSource]}
+              </span>
+            )}
+            {!extracting && createdAuthorNames.length > 0 && (
+              <span className="mt-1 flex items-start gap-1.5 text-xs text-emerald-700">
+                <CheckCircle2 size={14} className="mt-0.5 shrink-0" />
+                Đã tự động thêm tác giả mới (từ DOI đã xác minh): {createdAuthorNames.join(", ")}.
               </span>
             )}
             {!extracting && suggestedAuthorNames.length > 0 && (

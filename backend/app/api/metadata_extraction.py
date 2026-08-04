@@ -15,7 +15,7 @@ _write_roles = require_roles(UserRole.admin, UserRole.librarian)
 
 @router.post("/extract-metadata", response_model=ExtractedMetadataOut)
 def extract_metadata(
-    file: UploadFile, db: Session = Depends(get_db), _current=Depends(_write_roles)
+    file: UploadFile, db: Session = Depends(get_db), current_user=Depends(_write_roles)
 ) -> ExtractedMetadataOut:
     data = file.file.read()
     max_bytes = settings.MAX_PDF_EXTRACT_SIZE_MB * 1024 * 1024
@@ -26,9 +26,14 @@ def extract_metadata(
         )
 
     try:
-        result = extract_item_metadata(db, data)
+        result = extract_item_metadata(db, data, actor=current_user)
     except MetadataExtractionError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+
+    # Nhánh DOI có thể đã tự tạo Author mới (xem match_or_create_authors) —
+    # commit ngay để không mất khi request kết thúc; các nhánh khác không
+    # đổi gì nên commit() ở đây vô hại (no-op).
+    db.commit()
 
     return ExtractedMetadataOut(
         title=result.title,
@@ -39,5 +44,6 @@ def extract_metadata(
         abstract=result.abstract,
         matched_author_ids=result.matched_author_ids,
         suggested_author_names=result.suggested_author_names,
+        created_author_names=result.created_author_names,
         source=result.source,
     )

@@ -3,6 +3,7 @@ import io
 from pypdf import PdfWriter
 from sqlalchemy import select
 
+from app.models.audit_log import AuditLog
 from app.models.catalog import Author
 from app.services import metadata_extraction as me
 from app.services.text_normalize import normalize_vi
@@ -184,6 +185,22 @@ def test_match_authors_never_creates_new_author_rows(db_session):
     assert count == []
 
 
+def test_match_or_create_authors_reuses_matched_and_creates_unmatched(db_session):
+    existing = Author(full_name="Nguyễn Văn A", name_normalized=normalize_vi("Nguyễn Văn A"))
+    db_session.add(existing)
+    db_session.commit()
+
+    matched_ids, created = me.match_or_create_authors(db_session, ["Nguyen Van A", "Brand New Author"])
+
+    assert matched_ids[0] == existing.id
+    assert [name for _, name in created] == ["Brand New Author"]
+    new_id = created[0][0]
+    assert matched_ids[1] == new_id
+
+    rows = db_session.execute(select(Author)).scalars().all()
+    assert {a.full_name for a in rows} == {"Nguyễn Văn A", "Brand New Author"}
+
+
 # ---- endpoint -------------------------------------------------------------
 
 
@@ -218,3 +235,63 @@ def test_extract_metadata_endpoint_rejects_oversized_file(client, admin_headers,
     files = {"file": ("test.pdf", _minimal_pdf_bytes(), "application/pdf")}
     resp = client.post("/items/extract-metadata", files=files, headers=admin_headers)
     assert resp.status_code == 400
+
+
+def test_extract_metadata_endpoint_auto_creates_author_for_doi_source(
+    client, admin_headers, db_session, monkeypatch
+):
+    text = "See DOI 10.1234/auto.author in this paper"
+    monkeypatch.setattr(
+        me,
+        "_read_pdf_text_and_meta",
+        lambda data, max_pages: (text, {"title": None, "author": None, "published_year": None}),
+    )
+    monkeypatch.setattr(
+        me,
+        "lookup_doi_crossref",
+        lambda doi: {
+            "title": "Auto Author Paper",
+            "publisher": None,
+            "published_year": 2022,
+            "authors": ["Brand New Author"],
+            "abstract": None,
+        },
+    )
+
+    files = {"file": ("test.pdf", _minimal_pdf_bytes(), "application/pdf")}
+    resp = client.post("/items/extract-metadata", files=files, headers=admin_headers)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["source"] == "doi_lookup"
+    assert body["created_author_names"] == ["Brand New Author"]
+    assert body["suggested_author_names"] == []
+
+    author = db_session.execute(
+        select(Author).where(Author.full_name == "Brand New Author")
+    ).scalar_one()
+    assert body["matched_author_ids"] == [author.id]
+
+    log = db_session.execute(
+        select(AuditLog).where(AuditLog.action == "author.create", AuditLog.target_id == author.id)
+    ).scalar_one()
+    assert "Brand New Author" in log.detail
+
+
+def test_extract_metadata_endpoint_does_not_auto_create_for_ocr_source(
+    client, admin_headers, db_session, monkeypatch
+):
+    monkeypatch.setattr(
+        me, "_ocr_pdf", lambda data, max_pages: "plain scanned text, no doi or isbn in here"
+    )
+    files = {
+        "file": ("test.pdf", _minimal_pdf_bytes(author="Some New Author"), "application/pdf")
+    }
+    resp = client.post("/items/extract-metadata", files=files, headers=admin_headers)
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["source"] == "ocr_fallback"
+    assert body["created_author_names"] == []
+    assert body["suggested_author_names"] == ["Some New Author"]
+
+    rows = db_session.execute(select(Author)).scalars().all()
+    assert rows == []
