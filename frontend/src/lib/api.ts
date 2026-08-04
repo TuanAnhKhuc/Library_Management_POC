@@ -572,6 +572,17 @@ export function getOidcLoginUrl(): string {
   return `${API_URL}/auth/oidc/login`;
 }
 
+// Khác getOidcLoginUrl(): endpoint này cần xác thực (Bearer) nên phải fetch()
+// trước để lấy URL thật, KHÔNG thể window.location.href thẳng tới backend
+// (redirect thuần không gắn được header Authorization).
+export function getOidcLinkUrl(): Promise<string> {
+  return request<{ authorize_url: string }>("/auth/oidc/link").then((r) => r.authorize_url);
+}
+
+export function getOidcStatus(): Promise<{ linked: boolean }> {
+  return request<{ linked: boolean }>("/auth/oidc/status");
+}
+
 export interface AuditLogEntry {
   id: number;
   actor_display_name: string;

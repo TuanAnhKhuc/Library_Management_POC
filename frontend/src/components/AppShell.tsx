@@ -9,11 +9,12 @@ import {
   LogOut,
   Plus,
   Search,
+  UserCircle,
   UserCog,
   Users,
 } from "lucide-react";
 import { ReactNode, useEffect, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { UserRole, getLoanPendingSummary } from "../lib/api";
 
@@ -66,7 +67,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </span>
         {user && (
           <div className="flex items-center gap-4">
-            <span className="text-sm text-slate-600">{user.display_name}</span>
+            <Link
+              to="/account"
+              className="inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900"
+            >
+              <UserCircle size={16} />
+              {user.display_name}
+            </Link>
             <button
               onClick={logout}
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
