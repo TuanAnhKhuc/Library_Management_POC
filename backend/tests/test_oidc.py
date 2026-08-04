@@ -209,7 +209,17 @@ def test_link_identity_to_user_rejects_identity_owned_by_another_user(client, ad
 def test_oidc_link_endpoint_returns_authorize_url(client, admin_headers):
     resp = client.get("/auth/oidc/link", headers=admin_headers)
     assert resp.status_code == 200
-    assert "state=" in resp.json()["authorize_url"]
+    url = resp.json()["authorize_url"]
+    assert "state=" in url
+    # prompt=login bắt buộc Keycloak hiện lại màn hình đăng nhập thay vì tự
+    # dùng session SSO đang cache trong trình duyệt — nếu thiếu, người dùng
+    # có thể vô tình liên kết nhầm danh tính Keycloak đang đăng nhập sẵn.
+    assert "prompt=login" in url
+
+
+def test_oidc_login_endpoint_does_not_force_login(client):
+    resp = client.get("/auth/oidc/login", follow_redirects=False)
+    assert "prompt=login" not in resp.headers["location"]
 
 
 def test_oidc_link_endpoint_requires_auth(client):
