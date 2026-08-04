@@ -2,6 +2,16 @@ FROM docker.io/library/python:3.12-slim
 
 WORKDIR /app
 
+# tesseract-ocr: OCR cho PDF scan (không có text layer) — bản Debian có sẵn
+# dữ liệu tiếng Anh (eng.traineddata), ĐỦ cho lượt này (chỉ hỗ trợ OCR tiếng
+# Anh, xem services/metadata_extraction.py). TODO cố ý: thêm gói
+# tesseract-ocr-vie khi cần OCR tiếng Việt, chưa làm ở đây.
+# poppler-utils: pdf2image cần binary pdftoppm để render PDF thành ảnh trước
+# khi đưa vào tesseract.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      tesseract-ocr poppler-utils \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 

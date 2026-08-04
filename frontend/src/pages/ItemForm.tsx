@@ -1,18 +1,27 @@
 import { FormEvent, useEffect, useState } from "react";
-import { BookPlus, Save } from "lucide-react";
+import { BookPlus, Info, Loader2, Save, Wand2 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import {
   Author,
   Category,
+  ExtractedMetadata,
   ItemType,
   createItem,
+  extractMetadata,
   getItem,
   listAuthors,
   listCategories,
   updateItem,
   uploadDigitalResource,
 } from "../lib/api";
+
+const extractionSourceLabel: Record<ExtractedMetadata["source"], string> = {
+  doi_lookup: "Trích xuất từ DOI",
+  isbn_lookup: "Trích xuất từ ISBN",
+  pdf_metadata: "Chỉ đọc được metadata PDF — kiểm tra kỹ",
+  ocr_fallback: "Trích xuất qua OCR (bản scan) — kiểm tra kỹ",
+};
 
 const inputClass =
   "mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500";
@@ -40,6 +49,10 @@ export default function ItemForm() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const [extracting, setExtracting] = useState(false);
+  const [extractSource, setExtractSource] = useState<ExtractedMetadata["source"] | null>(null);
+  const [suggestedAuthorNames, setSuggestedAuthorNames] = useState<string[]>([]);
+
   useEffect(() => {
     listAuthors().then(setAuthors).catch(() => {});
     listCategories().then(setCategories).catch(() => {});
@@ -64,6 +77,34 @@ export default function ItemForm() {
 
   function toggle(list: number[], setList: (v: number[]) => void, value: number) {
     setList(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+  }
+
+  async function handleFileSelect(selected: File | null) {
+    setFile(selected);
+    setExtractSource(null);
+    setSuggestedAuthorNames([]);
+    if (!selected || selected.type !== "application/pdf") return;
+
+    setExtracting(true);
+    try {
+      const result = await extractMetadata(selected);
+      // Chỉ điền vào field đang trống — không bao giờ ghi đè nội dung đã gõ tay.
+      if (result.title) setTitle((prev) => prev || result.title!);
+      if (result.publisher) setPublisher((prev) => prev || result.publisher!);
+      if (result.published_year) setPublishedYear((prev) => prev || String(result.published_year));
+      if (result.abstract) setAbstract((prev) => prev || result.abstract!);
+      if (result.isbn) setIsbn((prev) => prev || result.isbn!);
+      if (result.doi) setDoi((prev) => prev || result.doi!);
+      if (result.matched_author_ids.length > 0) {
+        setAuthorIds((prev) => Array.from(new Set([...prev, ...result.matched_author_ids])));
+      }
+      setSuggestedAuthorNames(result.suggested_author_names);
+      setExtractSource(result.source);
+    } catch {
+      // Trích xuất chỉ là hỗ trợ — thất bại thì thôi, nhập tay bình thường.
+    } finally {
+      setExtracting(false);
+    }
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -178,10 +219,31 @@ export default function ItemForm() {
             File đính kèm (tuỳ chọn — PDF luận án/bài báo, hoặc file scan sách)
             <input
               type="file"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              accept="application/pdf"
+              onChange={(e) => handleFileSelect(e.target.files?.[0] ?? null)}
               className="mt-1 block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
             />
             {file && <span className="mt-1 block text-xs text-slate-500">Đã chọn: {file.name}</span>}
+
+            {extracting && (
+              <span className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
+                <Loader2 size={14} className="animate-spin" />
+                Đang tự động phân tích file để điền sẵn thông tin...
+              </span>
+            )}
+            {!extracting && extractSource && (
+              <span className="mt-2 flex items-center gap-1.5 text-xs text-indigo-700">
+                <Wand2 size={14} />
+                {extractionSourceLabel[extractSource]}
+              </span>
+            )}
+            {!extracting && suggestedAuthorNames.length > 0 && (
+              <span className="mt-1 flex items-start gap-1.5 text-xs text-amber-700">
+                <Info size={14} className="mt-0.5 shrink-0" />
+                Tác giả gợi ý chưa có trong hệ thống: {suggestedAuthorNames.join(", ")} — vào trang Tác
+                giả để thêm.
+              </span>
+            )}
           </label>
         )}
 

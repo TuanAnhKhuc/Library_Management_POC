@@ -48,6 +48,13 @@ class Settings(BaseSettings):
 
     MAX_BULK_IMPORT_ROWS: int = 500
 
+    # Trích xuất metadata từ PDF lúc thêm sách/tài liệu (xem
+    # services/metadata_extraction.py) — giới hạn dung lượng để tránh OCR
+    # treo lâu/tốn RAM, và chỉ đọc/OCR N trang đầu (đủ cho tiêu đề/DOI/ISBN,
+    # không cần xử lý cả file dài).
+    MAX_PDF_EXTRACT_SIZE_MB: int = 20
+    PDF_EXTRACT_MAX_PAGES: int = 2
+
     # Audit log tự xoá dòng cũ hơn ngưỡng này mỗi lần ghi dòng mới (xem
     # services/audit.py::log_action) — không cần cron riêng. Mặc định 24h
     # hợp dev (test nhiều, không cần giữ lâu); lên prod đặt qua .env/env var
