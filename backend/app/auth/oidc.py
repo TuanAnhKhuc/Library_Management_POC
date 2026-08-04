@@ -49,16 +49,22 @@ def verify_state(state: str) -> dict | None:
     return payload if payload.get("typ") == _STATE_TYPE else None
 
 
-def build_authorize_url(state: str) -> str:
-    params = httpx.QueryParams(
-        {
-            "client_id": settings.OIDC_CLIENT_ID,
-            "redirect_uri": settings.OIDC_REDIRECT_URI,
-            "response_type": "code",
-            "scope": "openid profile email",
-            "state": state,
-        }
-    )
+def build_authorize_url(state: str, *, force_login: bool = False) -> str:
+    params_dict = {
+        "client_id": settings.OIDC_CLIENT_ID,
+        "redirect_uri": settings.OIDC_REDIRECT_URI,
+        "response_type": "code",
+        "scope": "openid profile email",
+        "state": state,
+    }
+    if force_login:
+        # Nếu không có prompt=login, Keycloak tự dùng lại session SSO đang
+        # có sẵn trong trình duyệt (nếu có) và bỏ qua luôn màn hình đăng
+        # nhập — kể cả khi vừa tạo 1 user Keycloak mới. Với flow LIÊN KẾT,
+        # người dùng cần chủ động xác thực đúng danh tính Keycloak họ muốn
+        # gắn vào tài khoản hiện tại, không được để Keycloak tự chọn hộ.
+        params_dict["prompt"] = "login"
+    params = httpx.QueryParams(params_dict)
     return f"{settings.OIDC_ISSUER_URL}{_AUTHORIZE_PATH}?{params}"
 
 

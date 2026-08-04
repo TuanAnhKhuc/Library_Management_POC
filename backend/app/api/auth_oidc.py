@@ -45,7 +45,7 @@ def oidc_link(current_user: User = Depends(get_current_user)) -> OidcAuthorizeUr
     # href> không gắn được header, nên frontend phải fetch() lấy URL này rồi
     # mới tự window.location.href sang đó.
     state = create_state(link_user_id=current_user.id)
-    return OidcAuthorizeUrlOut(authorize_url=build_authorize_url(state))
+    return OidcAuthorizeUrlOut(authorize_url=build_authorize_url(state, force_login=True))
 
 
 @router.get("/status", response_model=OidcStatusOut)
