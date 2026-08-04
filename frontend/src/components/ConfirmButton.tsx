@@ -22,7 +22,7 @@ export default function ConfirmButton({
   return (
     <button
       onClick={handleClick}
-      className={`inline-flex items-center gap-1 ${className ?? "text-sm text-red-600 hover:underline"}`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap ${className ?? "text-sm text-red-600 hover:underline"}`}
     >
       {Icon && <Icon size={14} />}
       {label}

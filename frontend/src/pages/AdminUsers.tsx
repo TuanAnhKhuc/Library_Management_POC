@@ -203,7 +203,7 @@ export default function AdminUsers() {
             header: "Tư cách thành viên",
             render: (u) =>
               u.member_profile ? (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 whitespace-nowrap">
                   <Badge
                     label={u.member_profile.status === "active" ? "Bình thường" : "Đang treo"}
                     tone={u.member_profile.status}
@@ -236,7 +236,7 @@ export default function AdminUsers() {
                 ) : (
                   <button
                     onClick={() => handleGrantTempRole(u)}
-                    className="inline-flex items-center gap-1 text-sm text-slate-700 hover:underline"
+                    className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-slate-700 hover:underline"
                   >
                     <ShieldPlus size={14} />
                     Tạm nâng quyền
@@ -263,7 +263,7 @@ export default function AdminUsers() {
                     />
                     <button
                       onClick={() => handleEditBorrowLimit(u)}
-                      className="inline-flex items-center gap-1 text-sm text-slate-700 hover:underline"
+                      className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-slate-700 hover:underline"
                     >
                       <Settings2 size={14} />
                       Sửa giới hạn

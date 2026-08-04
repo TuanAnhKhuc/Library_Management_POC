@@ -27,7 +27,7 @@ export default function Badge({ label, tone }: { label: string; tone: string }) 
   const cls = COLORS[tone] ?? "bg-slate-100 text-slate-700";
   const Icon = TONE_ICONS[tone];
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>
       {Icon && <Icon size={12} strokeWidth={2.5} />}
       {label}
     </span>
