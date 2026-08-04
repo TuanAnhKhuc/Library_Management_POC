@@ -18,6 +18,7 @@ from app.schemas.admin_user import (
     AdminUserUpdate,
     TempRoleGrant,
 )
+from app.services.audit import log_action
 
 router = APIRouter(prefix="/admin/users", tags=["admin"])
 
@@ -36,10 +37,10 @@ def create_user(
     body: AdminUserCreate,
     db: Session = Depends(get_db),
     provider: AuthProvider = Depends(get_auth_provider),
-    _current=Depends(_admin_only),
+    current_user: User = Depends(_admin_only),
 ) -> User:
     try:
-        return provider.register(
+        user = provider.register(
             db,
             email=body.email,
             password=body.password,
@@ -51,6 +52,15 @@ def create_user(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Email already registered"
         ) from exc
+    # provider.register() tự commit() bên trong (dùng chung cho cả tự đăng
+    # ký công khai) nên log ở đây nằm trong 1 transaction riêng, không gộp
+    # được với transaction tạo user — chấp nhận đánh đổi nhỏ này.
+    log_action(
+        db, current_user, "user.create", target_type="user", target_id=user.id,
+        detail=f"{user.email} ({user.role.value})",
+    )
+    db.commit()
+    return user
 
 
 @router.get("", response_model=AdminUserListResponse)
@@ -115,6 +125,10 @@ def update_user(
         if body.borrow_limit is not None:
             user.member_profile.borrow_limit = body.borrow_limit
 
+    log_action(
+        db, current_user, "user.update", target_type="user", target_id=user.id,
+        detail=body.model_dump_json(exclude_unset=True),
+    )
     db.commit()
     db.refresh(user)
     return user
@@ -128,7 +142,12 @@ def delete_user(
         raise ConflictError("Không thể tự xoá tài khoản của chính mình")
 
     user = _get_user_or_404(db, user_id)
+    deleted_email = user.email
     try:
+        log_action(
+            db, current_user, "user.delete", target_type="user", target_id=user.id,
+            detail=deleted_email,
+        )
         db.delete(user)
         db.commit()
     except IntegrityError as exc:
@@ -152,6 +171,10 @@ def grant_temp_role(
     user.temp_role = body.role
     user.temp_role_expires_at = datetime.now(timezone.utc) + timedelta(minutes=body.duration_minutes)
     user.temp_role_granted_by_user_id = current_user.id
+    log_action(
+        db, current_user, "user.grant_temp_role", target_type="user", target_id=user.id,
+        detail=f"{user.email} -> {body.role.value} trong {body.duration_minutes} phút",
+    )
     db.commit()
     db.refresh(user)
     return user
@@ -159,12 +182,16 @@ def grant_temp_role(
 
 @router.delete("/{user_id}/temp-role", response_model=AdminUserOut)
 def revoke_temp_role(
-    user_id: int, db: Session = Depends(get_db), _current=Depends(_admin_only)
+    user_id: int, db: Session = Depends(get_db), current_user: User = Depends(_admin_only)
 ) -> User:
     user = _get_user_or_404(db, user_id)
     user.temp_role = None
     user.temp_role_expires_at = None
     user.temp_role_granted_by_user_id = None
+    log_action(
+        db, current_user, "user.revoke_temp_role", target_type="user", target_id=user.id,
+        detail=user.email,
+    )
     db.commit()
     db.refresh(user)
     return user

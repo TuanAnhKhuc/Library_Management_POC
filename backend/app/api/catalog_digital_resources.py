@@ -14,6 +14,7 @@ from app.models.catalog import DigitalResource, Item
 from app.models.user import User, UserRole
 from app.schemas.catalog import DigitalResourceOut
 from app.services import storage
+from app.services.audit import log_action
 
 router = APIRouter(tags=["catalog"])
 
@@ -73,6 +74,11 @@ def upload_digital_resource(
         uploaded_by_user_id=current_user.id,
     )
     db.add(resource)
+    db.flush()
+    log_action(
+        db, current_user, "digital_resource.upload", target_type="digital_resource",
+        target_id=resource.id, detail=resource.file_name,
+    )
     db.commit()
     db.refresh(resource)
     return resource
@@ -114,9 +120,13 @@ def download_digital_resource(
 
 @router.delete("/digital-resources/{resource_id}", status_code=204)
 def delete_digital_resource(
-    resource_id: int, db: Session = Depends(get_db), _current=Depends(_write_roles)
+    resource_id: int, db: Session = Depends(get_db), current_user: User = Depends(_write_roles)
 ) -> None:
     resource = _get_resource_or_404(db, resource_id)
     storage.delete_object(resource.object_key)
+    log_action(
+        db, current_user, "digital_resource.delete", target_type="digital_resource",
+        target_id=resource.id, detail=resource.file_name,
+    )
     db.delete(resource)
     db.commit()

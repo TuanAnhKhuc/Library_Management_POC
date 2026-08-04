@@ -8,6 +8,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.models.catalog import Copy, CopyStatus, Item
 from app.models.loan import Loan, LoanStatus
 from app.models.user import MemberProfile, MemberStatus, User
+from app.services.audit import log_action
 
 _ACTIVE_STATUSES = (LoanStatus.requested, LoanStatus.borrowed)
 
@@ -214,6 +215,11 @@ def create_walkin_loan(
         staff_note=note,
     )
     db.add(loan)
+    db.flush()
+    log_action(
+        db, staff, "loan.walkin_create", target_type="loan", target_id=loan.id,
+        detail=f"barcode {copy.barcode} -> member #{member.id}",
+    )
     db.commit()
     db.refresh(loan)
     return loan
@@ -230,6 +236,10 @@ def approve_loan(db: Session, *, staff: User, loan_id: int) -> Loan:
     loan.due_at = now.date() + timedelta(days=settings.LOAN_PERIOD_DAYS)
     loan.processed_by_user_id = staff.id
     loan.copy.status = CopyStatus.borrowed
+    log_action(
+        db, staff, "loan.approve", target_type="loan", target_id=loan.id,
+        detail=f"barcode {loan.copy.barcode}",
+    )
     db.commit()
     db.refresh(loan)
     return loan
@@ -244,6 +254,10 @@ def reject_loan(db: Session, *, staff: User, loan_id: int, reason: str | None) -
     loan.processed_by_user_id = staff.id
     loan.staff_note = reason
     loan.copy.status = CopyStatus.available
+    log_action(
+        db, staff, "loan.reject", target_type="loan", target_id=loan.id,
+        detail=reason or f"barcode {loan.copy.barcode}",
+    )
     db.commit()
     db.refresh(loan)
     return loan
@@ -366,6 +380,10 @@ def return_loan(db: Session, *, staff: User, loan_id: int, note: str | None) -> 
     if note:
         loan.staff_note = note
     loan.copy.status = CopyStatus.available
+    log_action(
+        db, staff, "loan.return", target_type="loan", target_id=loan.id,
+        detail=f"barcode {loan.copy.barcode}",
+    )
     db.commit()
     db.refresh(loan)
     return loan

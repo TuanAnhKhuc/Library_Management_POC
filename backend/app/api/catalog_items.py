@@ -5,7 +5,7 @@ from app.auth.service import get_current_user, require_roles
 from app.core.errors import NotFoundError
 from app.deps import get_db
 from app.models.catalog import Author, Category, CopyStatus, Item, ItemAuthor, ItemCategory, ItemType
-from app.models.user import UserRole
+from app.models.user import User, UserRole
 from app.schemas.catalog import (
     AuthorOut,
     CategoryOut,
@@ -20,6 +20,7 @@ from app.schemas.catalog import (
 )
 from app.api.catalog_copies import LOAN_EAGER_LOAD, to_copy_out
 from app.services import storage
+from app.services.audit import log_action
 from app.services.search import SortOption, search_items
 
 router = APIRouter(prefix="/items", tags=["catalog"])
@@ -55,7 +56,7 @@ def _set_categories(db: Session, item: Item, category_ids: list[int]) -> None:
 
 @router.post("", response_model=ItemOut, status_code=201)
 def create_item(
-    body: ItemCreate, db: Session = Depends(get_db), _current=Depends(_write_roles)
+    body: ItemCreate, db: Session = Depends(get_db), current_user: User = Depends(_write_roles)
 ) -> Item:
     item = Item(
         type=body.type,
@@ -72,6 +73,7 @@ def create_item(
     db.flush()
     _set_authors(db, item, body.author_ids)
     _set_categories(db, item, body.category_ids)
+    log_action(db, current_user, "item.create", target_type="item", target_id=item.id, detail=item.title)
     db.commit()
     db.refresh(item)
     return item
@@ -156,7 +158,7 @@ def update_item(
     item_id: int,
     body: ItemUpdate,
     db: Session = Depends(get_db),
-    _current=Depends(_write_roles),
+    current_user: User = Depends(_write_roles),
 ) -> Item:
     item = _get_item_or_404(db, item_id)
     data = body.model_dump(exclude_unset=True, exclude={"author_ids", "category_ids"})
@@ -166,6 +168,7 @@ def update_item(
         _set_authors(db, item, body.author_ids)
     if body.category_ids is not None:
         _set_categories(db, item, body.category_ids)
+    log_action(db, current_user, "item.update", target_type="item", target_id=item.id, detail=item.title)
     db.commit()
     db.refresh(item)
     return item
@@ -173,10 +176,11 @@ def update_item(
 
 @router.delete("/{item_id}", status_code=204)
 def delete_item(
-    item_id: int, db: Session = Depends(get_db), _current=Depends(_write_roles)
+    item_id: int, db: Session = Depends(get_db), current_user: User = Depends(_write_roles)
 ) -> None:
     item = _get_item_or_404(db, item_id)
     for resource in item.digital_resources:
         storage.delete_object(resource.object_key)
+    log_action(db, current_user, "item.delete", target_type="item", target_id=item.id, detail=item.title)
     db.delete(item)
     db.commit()

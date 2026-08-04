@@ -565,3 +565,30 @@ export function grantTempRole(
 export function revokeTempRole(id: number): Promise<AdminUser> {
   return request<AdminUser>(`/admin/users/${id}/temp-role`, { method: "DELETE" });
 }
+
+export interface AuditLogEntry {
+  id: number;
+  actor_display_name: string;
+  actor_email: string;
+  action: string;
+  target_type: string | null;
+  target_id: number | null;
+  detail: string | null;
+  created_at: string;
+}
+
+export interface AuditLogListResponse {
+  items: AuditLogEntry[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export function listAuditLog(params: {
+  q?: string;
+  action?: string;
+  page?: number;
+  page_size?: number;
+}): Promise<AuditLogListResponse> {
+  return request<AuditLogListResponse>(`/admin/audit-log${buildQuery(params)}`);
+}
