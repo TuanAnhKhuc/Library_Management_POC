@@ -1,0 +1,135 @@
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.auth.base import AuthProvider
+from app.auth.local import EmailAlreadyRegistered
+from app.auth.service import get_auth_provider, get_current_user, require_roles
+from app.core.errors import ConflictError, NotFoundError
+from app.deps import get_db
+from app.models.user import User, UserRole
+from app.schemas.admin_user import (
+    AdminUserCreate,
+    AdminUserListResponse,
+    AdminUserOut,
+    AdminUserUpdate,
+)
+
+router = APIRouter(prefix="/admin/users", tags=["admin"])
+
+_admin_only = require_roles(UserRole.admin)
+
+
+def _get_user_or_404(db: Session, user_id: int) -> User:
+    user = db.get(User, user_id)
+    if user is None:
+        raise NotFoundError("User not found")
+    return user
+
+
+@router.post("", response_model=AdminUserOut, status_code=status.HTTP_201_CREATED)
+def create_user(
+    body: AdminUserCreate,
+    db: Session = Depends(get_db),
+    provider: AuthProvider = Depends(get_auth_provider),
+    _current=Depends(_admin_only),
+) -> User:
+    try:
+        return provider.register(
+            db,
+            email=body.email,
+            password=body.password,
+            display_name=body.display_name,
+            role=body.role,
+            member_type=body.member_type,
+        )
+    except EmailAlreadyRegistered as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Email already registered"
+        ) from exc
+
+
+@router.get("", response_model=AdminUserListResponse)
+def list_users(
+    q: str | None = Query(default=None),
+    role: UserRole | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    _current=Depends(_admin_only),
+) -> AdminUserListResponse:
+    conditions = []
+    if q:
+        pattern = f"%{q}%"
+        conditions.append(or_(User.display_name.ilike(pattern), User.email.ilike(pattern)))
+    if role is not None:
+        conditions.append(User.role == role)
+
+    total = db.execute(select(func.count(User.id)).where(*conditions)).scalar_one()
+    stmt = (
+        select(User)
+        .where(*conditions)
+        .order_by(User.display_name)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    rows = list(db.execute(stmt).scalars())
+    return AdminUserListResponse(
+        items=[AdminUserOut.model_validate(u) for u in rows],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/{user_id}", response_model=AdminUserOut)
+def get_user(
+    user_id: int, db: Session = Depends(get_db), _current=Depends(_admin_only)
+) -> User:
+    return _get_user_or_404(db, user_id)
+
+
+@router.patch("/{user_id}", response_model=AdminUserOut)
+def update_user(
+    user_id: int,
+    body: AdminUserUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(_admin_only),
+) -> User:
+    user = _get_user_or_404(db, user_id)
+
+    if body.is_active is not None:
+        if user_id == current_user.id and body.is_active is False:
+            raise ConflictError("Không thể tự khoá tài khoản của chính mình")
+        user.is_active = body.is_active
+
+    if body.member_status is not None or body.borrow_limit is not None:
+        if user.member_profile is None:
+            raise ConflictError("Tài khoản này không có hồ sơ thành viên")
+        if body.member_status is not None:
+            user.member_profile.status = body.member_status
+        if body.borrow_limit is not None:
+            user.member_profile.borrow_limit = body.borrow_limit
+
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_user(
+    user_id: int, db: Session = Depends(get_db), current_user: User = Depends(_admin_only)
+) -> None:
+    if user_id == current_user.id:
+        raise ConflictError("Không thể tự xoá tài khoản của chính mình")
+
+    user = _get_user_or_404(db, user_id)
+    try:
+        db.delete(user)
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ConflictError(
+            "Không thể xoá tài khoản đã có lịch sử mượn — hãy khoá tài khoản thay vì xoá"
+        ) from exc

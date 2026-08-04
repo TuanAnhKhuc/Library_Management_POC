@@ -1,0 +1,121 @@
+services:
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-library}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-library}
+      POSTGRES_DB: ${POSTGRES_DB:-library}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-library}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-test:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-library}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-library}
+      POSTGRES_DB: ${POSTGRES_TEST_DB:-library_test}
+    ports:
+      - "${POSTGRES_TEST_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-library}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # Không mount volume: mỗi lần chạy test nên bắt đầu từ DB sạch.
+
+  minio:
+    image: docker.io/minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      # Vẫn map port S3 API (9000) ra host: pytest và các script chạy trực
+      # tiếp trên host (không qua compose) cần gọi thẳng MinIO qua localhost.
+      # Đây là biên tin cậy của máy dev (chỉ "host" — tức chính máy đang chạy
+      # docker/podman — mới với tới được), KHÔNG phải mở ra mạng công cộng.
+      # Khi lên production thật: port S3 API này TUYỆT ĐỐI không được publish
+      # ra ngoài (chỉ để edge/backend truy cập qua mạng nội bộ), vì bucket
+      # policy bên dưới cho phép đọc ẩn danh — an toàn chỉ khi MinIO không ai
+      # ngoài mạng nội bộ với tới được.
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Containerfile
+    # Override riêng cho dev: --reload tự nạp lại code khi sửa file. Image gốc
+    # (Containerfile) không có cờ này — phù hợp chạy thật.
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-library}:${POSTGRES_PASSWORD:-library}@postgres:5432/${POSTGRES_DB:-library}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-dev}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+      AUTH_PROVIDER: ${AUTH_PROVIDER:-local}
+      LOAN_PERIOD_DAYS: ${LOAN_PERIOD_DAYS:-14}
+      AUTO_APPROVE_ABUNDANT_COPIES_THRESHOLD: ${AUTO_APPROVE_ABUNDANT_COPIES_THRESHOLD:-3}
+      AUTO_APPROVE_ABUNDANT_MINUTES: ${AUTO_APPROVE_ABUNDANT_MINUTES:-2}
+      AUTO_APPROVE_NORMAL_MINUTES: ${AUTO_APPROVE_NORMAL_MINUTES:-120}
+      AUTO_APPROVE_CAUTIOUS_MINUTES: ${AUTO_APPROVE_CAUTIOUS_MINUTES:-1440}
+      AUTO_APPROVE_POPULARITY_WINDOW_DAYS: ${AUTO_APPROVE_POPULARITY_WINDOW_DAYS:-90}
+      AUTO_APPROVE_POPULARITY_THRESHOLD: ${AUTO_APPROVE_POPULARITY_THRESHOLD:-3}
+      MAX_BULK_IMPORT_ROWS: ${MAX_BULK_IMPORT_ROWS:-500}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-20}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-10/minute}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      MINIO_BUCKET: library-digital-resources
+      MINIO_SECURE: "false"
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend/app:/app/app
+
+  # Reverse-proxy đứng trước backend: mọi request API (kể cả tải file) đi qua
+  # đây. Backend xác thực từng request như bình thường; riêng route tải file
+  # trả header X-Accel-Redirect để edge tự lấy file từ MinIO (có cache) và trả
+  # về client — MinIO chỉ phải phục vụ 1 lần cho nhiều người tải chung 1 file.
+  edge:
+    build:
+      context: ./edge
+      dockerfile: Containerfile
+    ports:
+      - "${EDGE_PORT:-8080}:80"
+    depends_on:
+      - backend
+      - minio
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Containerfile
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ./frontend/src:/app/src
+    depends_on:
+      - edge
+
+volumes:
+  postgres_data:
+  minio_data:

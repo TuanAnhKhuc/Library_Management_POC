@@ -1,0 +1,110 @@
+import { ReactNode, useEffect, useState } from "react";
+import { NavLink } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { getLoanPendingSummary } from "../lib/api";
+
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  `rounded-md px-3 py-1.5 text-sm font-medium ${
+    isActive ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
+  }`;
+
+const POLL_INTERVAL_MS = 25000;
+
+export default function AppShell({ children }: { children: ReactNode }) {
+  const { user, logout } = useAuth();
+  const isAdminLike = user?.role === "admin" || user?.role === "librarian";
+  const isBorrower = user?.role === "student" || user?.role === "staff";
+  const isAdmin = user?.role === "admin";
+
+  const [pendingCount, setPendingCount] = useState(0);
+  const [needsAttentionCount, setNeedsAttentionCount] = useState(0);
+
+  useEffect(() => {
+    if (!isAdminLike) return;
+
+    function poll() {
+      getLoanPendingSummary()
+        .then((summary) => {
+          setPendingCount(summary.pending_count);
+          setNeedsAttentionCount(summary.needs_attention_count);
+        })
+        .catch(() => {});
+    }
+
+    poll();
+    const interval = setInterval(poll, POLL_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [isAdminLike]);
+
+  return (
+    <div className="min-h-screen bg-slate-100">
+      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
+        <span className="text-lg font-semibold text-slate-900">Thư viện POC</span>
+        {user && (
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-slate-600">{user.display_name}</span>
+            <button
+              onClick={logout}
+              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+            >
+              Đăng xuất
+            </button>
+          </div>
+        )}
+      </header>
+      <nav className="flex gap-2 border-b border-slate-200 bg-white px-6 py-2">
+        <NavLink to="/" end className={navLinkClass}>
+          Trang chủ
+        </NavLink>
+        <NavLink to="/catalog" className={navLinkClass}>
+          Tra cứu
+        </NavLink>
+        {isBorrower && (
+          <NavLink to="/loans/me" className={navLinkClass}>
+            Sách của tôi
+          </NavLink>
+        )}
+        {isAdminLike && (
+          <>
+            <NavLink to="/admin/items/new" className={navLinkClass}>
+              + Thêm sách/tài liệu
+            </NavLink>
+            <NavLink to="/admin/authors" className={navLinkClass}>
+              Tác giả
+            </NavLink>
+            <NavLink to="/admin/categories" className={navLinkClass}>
+              Danh mục
+            </NavLink>
+            <NavLink to="/admin/loans" className={navLinkClass}>
+              <span className="inline-flex items-center gap-1.5">
+                Quản lý mượn/trả
+                {pendingCount > 0 && (
+                  <span
+                    title={
+                      needsAttentionCount > 0
+                        ? `${needsAttentionCount} phiếu cần xem xét (nhiều người cùng hỏi mượn)`
+                        : "Phiếu đang chờ duyệt"
+                    }
+                    className={`inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none ${
+                      needsAttentionCount > 0
+                        ? "bg-amber-500 text-white"
+                        : "bg-slate-300 text-slate-800"
+                    }`}
+                  >
+                    {pendingCount}
+                  </span>
+                )}
+              </span>
+            </NavLink>
+          </>
+        )}
+        {isAdmin && (
+          <NavLink to="/admin/users" className={navLinkClass}>
+            Quản lý người dùng
+          </NavLink>
+        )}
+      </nav>
+      <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
+    </div>
+  );
+}

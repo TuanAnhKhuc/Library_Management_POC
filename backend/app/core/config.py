@@ -1,0 +1,58 @@
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_DEFAULT_JWT_SECRET = "change-me-in-dev"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    ENVIRONMENT: str = "development"
+
+    DATABASE_URL: str = "postgresql+psycopg://library:library@localhost:5432/library"
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+
+    JWT_SECRET: str = _DEFAULT_JWT_SECRET
+    JWT_ALGORITHM: str = "HS256"
+    JWT_EXPIRE_MINUTES: int = 60
+
+    AUTH_PROVIDER: str = "local"
+
+    LOAN_PERIOD_DAYS: int = 14
+
+    # Ngưỡng tự động duyệt phiếu mượn khi không có phiếu nào khác đang chờ
+    # cho cùng đầu sách (xem services/loans.py::compute_auto_approve_at).
+    AUTO_APPROVE_ABUNDANT_COPIES_THRESHOLD: int = 3
+    AUTO_APPROVE_ABUNDANT_MINUTES: int = 2
+    AUTO_APPROVE_NORMAL_MINUTES: int = 120
+    AUTO_APPROVE_CAUTIOUS_MINUTES: int = 1440
+    AUTO_APPROVE_POPULARITY_WINDOW_DAYS: int = 90
+    AUTO_APPROVE_POPULARITY_THRESHOLD: int = 3
+
+    MAX_BULK_IMPORT_ROWS: int = 500
+
+    CORS_ORIGINS: str = "http://localhost:5173"
+    AUTH_RATE_LIMIT: str = "10/minute"
+
+    MINIO_ENDPOINT: str = "localhost:9000"
+    MINIO_ACCESS_KEY: str = "minioadmin"
+    MINIO_SECRET_KEY: str = "minioadmin"
+    MINIO_BUCKET: str = "library-digital-resources"
+    MINIO_SECURE: bool = False
+
+    @model_validator(mode="after")
+    def _guard_default_jwt_secret(self) -> "Settings":
+        if self.ENVIRONMENT != "development" and self.JWT_SECRET == _DEFAULT_JWT_SECRET:
+            raise ValueError(
+                "JWT_SECRET vẫn là giá trị mặc định dev trong khi ENVIRONMENT != 'development' — "
+                "phải đặt JWT_SECRET riêng trước khi chạy ngoài môi trường dev."
+            )
+        return self
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+
+settings = Settings()
