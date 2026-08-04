@@ -21,16 +21,6 @@ jobs:
         options: >-
           --health-cmd="pg_isready -U library"
           --health-interval=5s --health-timeout=5s --health-retries=10
-      minio:
-        image: minio/minio
-        env:
-          MINIO_ROOT_USER: minioadmin
-          MINIO_ROOT_PASSWORD: minioadmin
-        ports:
-          - 9000:9000
-        # Image minio/minio dựng từ scratch, không có shell bên trong nên
-        # không dùng được --health-cmd (docker exec sẽ lỗi). Đợi sẵn sàng
-        # bằng step riêng bên dưới, poll từ phía runner qua port đã map.
     steps:
       - uses: actions/checkout@v4
 
@@ -43,6 +33,19 @@ jobs:
       - name: Install backend dependencies
         working-directory: backend
         run: pip install -r requirements-dev.txt
+
+      - name: Start MinIO
+        # cú pháp `services:` của GitHub Actions không cho override command
+        # của container — image minio/minio bắt buộc phải chạy với "server
+        # /data" (giống hệt podman-compose.yml), nếu không nó chỉ in help
+        # rồi thoát ngay. Vì vậy chạy thủ công bằng docker run thay vì khai
+        # trong services: để kiểm soát được command.
+        run: |
+          docker run -d --name minio \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            -p 9000:9000 \
+            minio/minio server /data
 
       - name: Wait for MinIO
         run: |
