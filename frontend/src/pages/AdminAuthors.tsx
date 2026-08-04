@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import { Pencil, Plus, Trash2, Users } from "lucide-react";
 import AppShell from "../components/AppShell";
 import ConfirmButton from "../components/ConfirmButton";
 import Table from "../components/Table";
@@ -47,7 +48,10 @@ export default function AdminAuthors() {
 
   return (
     <AppShell>
-      <h1 className="mb-4 text-xl font-semibold text-slate-900">Quản lý tác giả</h1>
+      <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold text-slate-900">
+        <Users size={20} />
+        Quản lý tác giả
+      </h1>
 
       <form onSubmit={handleCreate} className="mb-4 flex gap-2">
         <input
@@ -59,9 +63,10 @@ export default function AdminAuthors() {
         />
         <button
           type="submit"
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
         >
-          + Thêm
+          <Plus size={16} />
+          Thêm
         </button>
       </form>
 
@@ -79,11 +84,12 @@ export default function AdminAuthors() {
               <div className="flex gap-3">
                 <button
                   onClick={() => handleRename(a)}
-                  className="text-sm text-slate-700 hover:underline"
+                  className="inline-flex items-center gap-1 text-sm text-slate-700 hover:underline"
                 >
+                  <Pencil size={14} />
                   Sửa
                 </button>
-                <ConfirmButton label="Xoá" onConfirm={() => handleDelete(a.id)} />
+                <ConfirmButton label="Xoá" icon={Trash2} onConfirm={() => handleDelete(a.id)} />
               </div>
             ),
           },

@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import { BookPlus, Save } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import {
@@ -105,7 +106,8 @@ export default function ItemForm() {
 
   return (
     <AppShell>
-      <h1 className="mb-4 text-xl font-semibold text-slate-900">
+      <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold text-slate-900">
+        <BookPlus size={20} />
         {isEdit ? "Sửa sách/tài liệu" : "Thêm sách/tài liệu"}
       </h1>
       <form onSubmit={handleSubmit} className="max-w-2xl space-y-4 rounded-xl bg-white p-6 shadow-sm">
@@ -222,8 +224,9 @@ export default function ItemForm() {
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
         >
+          <Save size={16} />
           {submitting ? "Đang lưu..." : "Lưu"}
         </button>
       </form>

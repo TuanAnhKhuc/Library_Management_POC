@@ -1,4 +1,5 @@
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import { Copy as CopyIcon, Download, MonitorSmartphone, Pencil, Plus, Trash2, Upload, XCircle } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import Badge from "../components/Badge";
@@ -200,12 +201,14 @@ export default function ItemDetail() {
           <div className="flex gap-3">
             <button
               onClick={() => navigate(`/admin/items/${item.id}/edit`)}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
             >
+              <Pencil size={14} />
               Sửa
             </button>
             <ConfirmButton
               label="Xoá"
+              icon={Trash2}
               confirmMessage="Xoá sách/tài liệu này? Toàn bộ bản sao và file đính kèm sẽ bị xoá."
               onConfirm={handleDeleteItem}
               className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50"
@@ -228,6 +231,7 @@ export default function ItemDetail() {
               {myLoan.status === "requested" && (
                 <ConfirmButton
                   label="Huỷ yêu cầu"
+                  icon={XCircle}
                   confirmMessage="Huỷ yêu cầu mượn này?"
                   onConfirm={handleCancelMyLoan}
                   className="text-sm text-red-600 hover:underline"
@@ -304,7 +308,10 @@ export default function ItemDetail() {
         )}
       </div>
 
-      <h2 className="mb-2 text-lg font-semibold text-slate-900">Bản sao vật lý</h2>
+      <h2 className="mb-2 flex items-center gap-2 text-lg font-semibold text-slate-900">
+        <CopyIcon size={18} />
+        Bản sao vật lý
+      </h2>
       <Table<Copy>
         rows={copies}
         emptyMessage="Chưa có bản sao nào"
@@ -352,7 +359,7 @@ export default function ItemDetail() {
                   key: "actions",
                   header: "",
                   render: (c: Copy) => (
-                    <ConfirmButton label="Xoá" onConfirm={() => handleDeleteCopy(c.id)} />
+                    <ConfirmButton label="Xoá" icon={Trash2} onConfirm={() => handleDeleteCopy(c.id)} />
                   ),
                 },
               ]
@@ -376,14 +383,18 @@ export default function ItemDetail() {
           />
           <button
             type="submit"
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
           >
-            + Thêm bản sao
+            <Plus size={16} />
+            Thêm bản sao
           </button>
         </form>
       )}
 
-      <h2 className="mb-2 mt-8 text-lg font-semibold text-slate-900">Tài liệu số</h2>
+      <h2 className="mb-2 mt-8 flex items-center gap-2 text-lg font-semibold text-slate-900">
+        <MonitorSmartphone size={18} />
+        Tài liệu số
+      </h2>
       <Table<DigitalResource>
         rows={resources}
         emptyMessage="Chưa có file nào"
@@ -397,12 +408,13 @@ export default function ItemDetail() {
               <div className="flex gap-3">
                 <button
                   onClick={() => handleDownload(r.id, r.file_name)}
-                  className="text-sm text-slate-900 hover:underline"
+                  className="inline-flex items-center gap-1 text-sm text-slate-900 hover:underline"
                 >
+                  <Download size={14} />
                   Tải xuống
                 </button>
                 {isAdminLike && (
-                  <ConfirmButton label="Xoá" onConfirm={() => handleDeleteResource(r.id)} />
+                  <ConfirmButton label="Xoá" icon={Trash2} onConfirm={() => handleDeleteResource(r.id)} />
                 )}
               </div>
             ),
@@ -411,8 +423,9 @@ export default function ItemDetail() {
       />
       {isAdminLike && (
         <div className="mt-3">
-          <label className="inline-block cursor-pointer rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
-            {uploading ? "Đang tải lên..." : "+ Upload file"}
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+            <Upload size={14} />
+            {uploading ? "Đang tải lên..." : "Upload file"}
             <input type="file" className="hidden" onChange={handleUpload} disabled={uploading} />
           </label>
         </div>

@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import { ClipboardList, Save } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import {
@@ -88,7 +89,10 @@ export default function WalkinLoanForm() {
 
   return (
     <AppShell>
-      <h1 className="mb-4 text-xl font-semibold text-slate-900">Lập phiếu mượn hộ</h1>
+      <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold text-slate-900">
+        <ClipboardList size={20} />
+        Lập phiếu mượn hộ
+      </h1>
       <form onSubmit={handleSubmit} className="max-w-2xl space-y-4 rounded-xl bg-white p-6 shadow-sm">
         <div>
           <span className="block text-sm font-medium text-slate-700">Thành viên</span>
@@ -212,8 +216,9 @@ export default function WalkinLoanForm() {
         <button
           type="submit"
           disabled={submitting || !selectedMember || !selectedCopyId}
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
         >
+          <Save size={16} />
           {submitting ? "Đang lưu..." : "Lập phiếu mượn"}
         </button>
       </form>

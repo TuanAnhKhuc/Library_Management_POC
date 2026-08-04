@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { UserPlus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import { UserRole, createAdminUser } from "../lib/api";
@@ -47,7 +48,10 @@ export default function AdminUserForm() {
 
   return (
     <AppShell>
-      <h1 className="mb-4 text-xl font-semibold text-slate-900">Tạo tài khoản</h1>
+      <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold text-slate-900">
+        <UserPlus size={20} />
+        Tạo tài khoản
+      </h1>
       <form onSubmit={handleSubmit} className="max-w-md space-y-4 rounded-xl bg-white p-6 shadow-sm">
         <label className="block text-sm font-medium text-slate-700">
           Họ tên
@@ -104,8 +108,9 @@ export default function AdminUserForm() {
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
         >
+          <UserPlus size={16} />
           {submitting ? "Đang tạo..." : "Tạo tài khoản"}
         </button>
       </form>

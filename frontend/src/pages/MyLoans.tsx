@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BookMarked, XCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import AutoApproveBadge from "../components/AutoApproveBadge";
@@ -44,7 +45,10 @@ export default function MyLoans() {
 
   return (
     <AppShell>
-      <h1 className="mb-4 text-xl font-semibold text-slate-900">Sách của tôi</h1>
+      <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold text-slate-900">
+        <BookMarked size={20} />
+        Sách của tôi
+      </h1>
       {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
       <Table<Loan>
         rows={loans}
@@ -76,6 +80,7 @@ export default function MyLoans() {
               l.status === "requested" ? (
                 <ConfirmButton
                   label="Huỷ yêu cầu"
+                  icon={XCircle}
                   confirmMessage="Huỷ yêu cầu mượn này?"
                   onConfirm={() => handleCancel(l.id)}
                 />

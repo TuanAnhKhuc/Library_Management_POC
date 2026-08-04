@@ -1,3 +1,5 @@
+import { TONE_ICONS } from "../lib/icons";
+
 const COLORS: Record<string, string> = {
   available: "bg-green-100 text-green-800",
   borrowed: "bg-amber-100 text-amber-800",
@@ -23,8 +25,10 @@ const COLORS: Record<string, string> = {
 
 export default function Badge({ label, tone }: { label: string; tone: string }) {
   const cls = COLORS[tone] ?? "bg-slate-100 text-slate-700";
+  const Icon = TONE_ICONS[tone];
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>
+      {Icon && <Icon size={12} strokeWidth={2.5} />}
       {label}
     </span>
   );

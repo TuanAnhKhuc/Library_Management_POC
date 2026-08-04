@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { UserPlus } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 import AuthLayout from "../components/AuthLayout";
 import { register, RegisterRole } from "../lib/api";
@@ -77,8 +78,9 @@ export default function Register() {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full rounded-md bg-slate-900 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-1.5 rounded-md bg-slate-900 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
         >
+          <UserPlus size={16} />
           {submitting ? "Đang đăng ký..." : "Đăng ký"}
         </button>
       </form>
