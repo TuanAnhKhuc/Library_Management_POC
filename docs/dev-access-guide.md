@@ -24,6 +24,18 @@ Script tái dùng thẳng tính năng "Nhập hàng loạt qua Excel" (`services
 
 Xem ma trận phân quyền chi tiết giữa 3 vai trò trong tài liệu kiến trúc dự án (phần "Phân quyền theo vai trò").
 
+### Đăng nhập qua Keycloak (OIDC)
+
+Trang login có thêm nút "Đăng nhập qua Keycloak" — chạy **song song** với 3 tài khoản local ở trên, không thay thế. Tài khoản demo có sẵn trong Keycloak (tự import lúc `podman compose up`, xem `keycloak/realm-export.json`):
+
+| Username | Email | Mật khẩu |
+|---|---|---|
+| `oidc-demo` | `oidc-demo@thuvien.demo` | `Demo12345!` |
+
+Đăng nhập lần đầu qua Keycloak (bất kỳ tài khoản nào, kể cả tự tạo mới trong Keycloak admin console) sẽ **tự tạo tài khoản mới role `student`** trong hệ thống — không bao giờ tự phong `admin`/`librarian` qua đường này, giống chính sách tự đăng ký local.
+
+Console quản trị Keycloak: http://localhost:8081 — đăng nhập `admin`/`admin` (đổi qua `KEYCLOAK_ADMIN_PASSWORD` trong `.env` nếu cần), vào realm `library-poc` để xem/thêm user hoặc sửa cấu hình client.
+
 ## 3. URL truy cập
 
 Chạy đầy đủ qua `podman compose -f podman-compose.yml up -d` từ thư mục gốc repo:
@@ -35,6 +47,7 @@ Chạy đầy đủ qua `podman compose -f podman-compose.yml up -d` từ thư m
 | Backend (trực tiếp) | http://localhost:8000 | Chỉ dùng để debug — bản thân stack thật đi qua edge |
 | MinIO Console | http://localhost:9001 | Xem file thật đã upload — đăng nhập bằng `minioadmin` / `minioadmin` |
 | MinIO S3 API | http://localhost:9000 | Không cần gọi trực tiếp — backend/edge tự dùng nội bộ |
+| Keycloak | http://localhost:8081 | IdP OIDC cho nút "Đăng nhập qua Keycloak" — trình duyệt gọi thẳng, không qua edge |
 | Postgres (dev) | `localhost:5432` | user `library` / pass `library` / db `library` |
 | Postgres (test) | `localhost:5433` | user `library` / pass `library` / db `library_test` — chỉ pytest dùng |
 

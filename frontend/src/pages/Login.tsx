@@ -1,9 +1,9 @@
 import { FormEvent, useState } from "react";
-import { LogIn } from "lucide-react";
+import { KeyRound, LogIn } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 import AuthLayout from "../components/AuthLayout";
 import { useAuth } from "../context/AuthContext";
-import { login } from "../lib/api";
+import { getOidcLoginUrl, login } from "../lib/api";
 
 const inputClass =
   "mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500";
@@ -64,6 +64,21 @@ export default function Login() {
           {submitting ? "Đang đăng nhập..." : "Đăng nhập"}
         </button>
       </form>
+
+      <div className="my-4 flex items-center gap-3">
+        <div className="h-px flex-1 bg-slate-200" />
+        <span className="text-xs text-slate-400">hoặc</span>
+        <div className="h-px flex-1 bg-slate-200" />
+      </div>
+
+      <a
+        href={getOidcLoginUrl()}
+        className="flex w-full items-center justify-center gap-1.5 rounded-md border border-slate-300 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+      >
+        <KeyRound size={16} />
+        Đăng nhập qua Keycloak
+      </a>
+
       <p className="mt-4 text-sm text-slate-600">
         Chưa có tài khoản?{" "}
         <Link to="/register" className="font-medium text-slate-900 hover:underline">
