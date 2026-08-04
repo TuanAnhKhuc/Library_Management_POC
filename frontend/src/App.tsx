@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import AdminAuthors from "./pages/AdminAuthors";
 import AdminCategories from "./pages/AdminCategories";
+import AccountSettings from "./pages/AccountSettings";
 import AdminUserForm from "./pages/AdminUserForm";
 import AdminUsers from "./pages/AdminUsers";
 import AuditLog from "./pages/AuditLog";
@@ -30,6 +31,7 @@ export default function App() {
 
           <Route element={<RequireAuth />}>
             <Route path="/" element={<Home />} />
+            <Route path="/account" element={<AccountSettings />} />
             <Route path="/catalog" element={<CatalogSearch />} />
             <Route path="/catalog/items/:id" element={<ItemDetail />} />
 
