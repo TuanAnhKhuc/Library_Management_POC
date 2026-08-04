@@ -1,3 +1,5 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
+
 export default function Pagination({
   page,
   pageSize,
@@ -19,16 +21,18 @@ export default function Pagination({
         <button
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
-          className="rounded-md border border-slate-300 px-3 py-1 disabled:opacity-40"
+          className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-3 py-1 disabled:opacity-40"
         >
+          <ChevronLeft size={14} />
           Trước
         </button>
         <button
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
-          className="rounded-md border border-slate-300 px-3 py-1 disabled:opacity-40"
+          className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-3 py-1 disabled:opacity-40"
         >
           Sau
+          <ChevronRight size={14} />
         </button>
       </div>
     </div>

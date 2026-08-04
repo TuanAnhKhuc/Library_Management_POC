@@ -1,3 +1,4 @@
+import { Inbox } from "lucide-react";
 import { ReactNode } from "react";
 
 export interface Column<T> {
@@ -35,7 +36,10 @@ export default function Table<T>({
           {rows.length === 0 && (
             <tr>
               <td colSpan={columns.length} className="px-4 py-6 text-center text-slate-400">
-                {emptyMessage}
+                <div className="flex flex-col items-center gap-1.5">
+                  <Inbox size={22} className="text-slate-300" />
+                  {emptyMessage}
+                </div>
               </td>
             </tr>
           )}

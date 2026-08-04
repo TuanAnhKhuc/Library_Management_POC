@@ -1,3 +1,15 @@
+import {
+  BookMarked,
+  ClipboardList,
+  FolderTree,
+  Home,
+  Library,
+  LogOut,
+  Plus,
+  Search,
+  UserCog,
+  Users,
+} from "lucide-react";
 import { ReactNode, useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -39,14 +51,18 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-slate-100">
       <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
-        <span className="text-lg font-semibold text-slate-900">Thư viện POC</span>
+        <span className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+          <Library size={20} />
+          Thư viện POC
+        </span>
         {user && (
           <div className="flex items-center gap-4">
             <span className="text-sm text-slate-600">{user.display_name}</span>
             <button
               onClick={logout}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
             >
+              <LogOut size={14} />
               Đăng xuất
             </button>
           </div>
@@ -54,29 +70,48 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </header>
       <nav className="flex gap-2 border-b border-slate-200 bg-white px-6 py-2">
         <NavLink to="/" end className={navLinkClass}>
-          Trang chủ
+          <span className="inline-flex items-center gap-1.5">
+            <Home size={16} />
+            Trang chủ
+          </span>
         </NavLink>
         <NavLink to="/catalog" className={navLinkClass}>
-          Tra cứu
+          <span className="inline-flex items-center gap-1.5">
+            <Search size={16} />
+            Tra cứu
+          </span>
         </NavLink>
         {isBorrower && (
           <NavLink to="/loans/me" className={navLinkClass}>
-            Sách của tôi
+            <span className="inline-flex items-center gap-1.5">
+              <BookMarked size={16} />
+              Sách của tôi
+            </span>
           </NavLink>
         )}
         {isAdminLike && (
           <>
             <NavLink to="/admin/items/new" className={navLinkClass}>
-              + Thêm sách/tài liệu
+              <span className="inline-flex items-center gap-1.5">
+                <Plus size={16} />
+                Thêm sách/tài liệu
+              </span>
             </NavLink>
             <NavLink to="/admin/authors" className={navLinkClass}>
-              Tác giả
+              <span className="inline-flex items-center gap-1.5">
+                <Users size={16} />
+                Tác giả
+              </span>
             </NavLink>
             <NavLink to="/admin/categories" className={navLinkClass}>
-              Danh mục
+              <span className="inline-flex items-center gap-1.5">
+                <FolderTree size={16} />
+                Danh mục
+              </span>
             </NavLink>
             <NavLink to="/admin/loans" className={navLinkClass}>
               <span className="inline-flex items-center gap-1.5">
+                <ClipboardList size={16} />
                 Quản lý mượn/trả
                 {pendingCount > 0 && (
                   <span
@@ -100,7 +135,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
         )}
         {isAdmin && (
           <NavLink to="/admin/users" className={navLinkClass}>
-            Quản lý người dùng
+            <span className="inline-flex items-center gap-1.5">
+              <UserCog size={16} />
+              Quản lý người dùng
+            </span>
           </NavLink>
         )}
       </nav>

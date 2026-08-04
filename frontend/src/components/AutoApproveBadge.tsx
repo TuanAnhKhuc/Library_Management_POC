@@ -1,3 +1,4 @@
+import { Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 import Badge from "./Badge";
 
@@ -26,7 +27,8 @@ export default function AutoApproveBadge({ autoApproveAt }: { autoApproveAt: str
 
   const remaining = new Date(autoApproveAt).getTime() - now;
   return (
-    <span className="text-xs text-slate-600">
+    <span className="inline-flex items-center gap-1 text-xs text-slate-600">
+      <Clock size={12} />
       Tự động duyệt sau{" "}
       <span className="font-mono font-medium text-slate-900">{formatRemaining(remaining)}</span>
     </span>

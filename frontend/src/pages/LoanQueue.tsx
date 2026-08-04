@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Ban, Check, ClipboardList, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import AutoApproveBadge from "../components/AutoApproveBadge";
@@ -85,12 +86,16 @@ export default function LoanQueue() {
   return (
     <AppShell>
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-slate-900">Quản lý mượn/trả</h1>
+        <h1 className="flex items-center gap-2 text-xl font-semibold text-slate-900">
+          <ClipboardList size={20} />
+          Quản lý mượn/trả
+        </h1>
         <button
           onClick={() => navigate("/admin/loans/new")}
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
         >
-          + Lập phiếu mượn hộ
+          <Plus size={16} />
+          Lập phiếu mượn hộ
         </button>
       </div>
 
@@ -185,12 +190,14 @@ export default function LoanQueue() {
                   <>
                     <button
                       onClick={() => handleApprove(l.id)}
-                      className="text-sm text-slate-900 hover:underline"
+                      className="inline-flex items-center gap-1 text-sm text-slate-900 hover:underline"
                     >
+                      <Check size={14} />
                       Duyệt
                     </button>
                     <ConfirmButton
                       label="Từ chối"
+                      icon={Ban}
                       confirmMessage="Từ chối yêu cầu mượn này?"
                       onConfirm={() => handleReject(l.id)}
                     />
@@ -199,6 +206,7 @@ export default function LoanQueue() {
                 {l.status === "borrowed" && (
                   <ConfirmButton
                     label="Xác nhận trả"
+                    icon={Check}
                     confirmMessage="Xác nhận đã nhận lại sách?"
                     onConfirm={() => handleReturn(l.id)}
                     className="text-sm text-slate-900 hover:underline"

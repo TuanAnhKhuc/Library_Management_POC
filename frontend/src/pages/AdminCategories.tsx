@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import { FolderTree, Plus, Trash2 } from "lucide-react";
 import AppShell from "../components/AppShell";
 import ConfirmButton from "../components/ConfirmButton";
 import Table from "../components/Table";
@@ -44,7 +45,10 @@ export default function AdminCategories() {
 
   return (
     <AppShell>
-      <h1 className="mb-4 text-xl font-semibold text-slate-900">Quản lý danh mục</h1>
+      <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold text-slate-900">
+        <FolderTree size={20} />
+        Quản lý danh mục
+      </h1>
 
       <form onSubmit={handleCreate} className="mb-4 flex flex-wrap gap-2">
         <input
@@ -68,9 +72,10 @@ export default function AdminCategories() {
         </select>
         <button
           type="submit"
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
         >
-          + Thêm
+          <Plus size={16} />
+          Thêm
         </button>
       </form>
 
@@ -89,7 +94,7 @@ export default function AdminCategories() {
           {
             key: "actions",
             header: "",
-            render: (c) => <ConfirmButton label="Xoá" onConfirm={() => handleDelete(c.id)} />,
+            render: (c) => <ConfirmButton label="Xoá" icon={Trash2} onConfirm={() => handleDelete(c.id)} />,
           },
         ]}
       />

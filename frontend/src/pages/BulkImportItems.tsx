@@ -1,4 +1,5 @@
 import { ChangeEvent, useState } from "react";
+import { CheckCircle2, Download, FileSpreadsheet, Upload, XCircle } from "lucide-react";
 import AppShell from "../components/AppShell";
 import Table from "../components/Table";
 import {
@@ -40,7 +41,10 @@ export default function BulkImportItems() {
 
   return (
     <AppShell>
-      <h1 className="mb-4 text-xl font-semibold text-slate-900">Nhập hàng loạt qua Excel</h1>
+      <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold text-slate-900">
+        <FileSpreadsheet size={20} />
+        Nhập hàng loạt qua Excel
+      </h1>
 
       <div className="mb-6 space-y-4 rounded-xl bg-white p-6 shadow-sm">
         <p className="text-sm text-slate-600">
@@ -51,11 +55,13 @@ export default function BulkImportItems() {
         <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={handleDownloadTemplate}
-            className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
+            <Download size={16} />
             Tải file mẫu
           </button>
-          <label className="inline-block cursor-pointer rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
+            <Upload size={16} />
             {uploading ? "Đang xử lý..." : "Chọn file & Nhập dữ liệu"}
             <input
               type="file"
@@ -72,9 +78,15 @@ export default function BulkImportItems() {
 
       {result && (
         <div className="space-y-4">
-          <div className="rounded-xl bg-white p-4 text-sm shadow-sm">
-            Đã tạo <span className="font-semibold text-green-700">{result.created}</span> dòng,
-            lỗi <span className="font-semibold text-red-600">{result.failed}</span> dòng.
+          <div className="flex flex-wrap items-center gap-4 rounded-xl bg-white p-4 text-sm shadow-sm">
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 size={16} className="text-green-700" />
+              Đã tạo <span className="font-semibold text-green-700">{result.created}</span> dòng
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <XCircle size={16} className="text-red-600" />
+              lỗi <span className="font-semibold text-red-600">{result.failed}</span> dòng
+            </span>
           </div>
           {result.errors.length > 0 && (
             <Table<BulkImportRowError>

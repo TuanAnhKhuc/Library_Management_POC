@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Lock, PauseCircle, PlayCircle, Plus, Settings2, Trash2, Unlock, UserCog } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import Badge from "../components/Badge";
@@ -79,12 +80,16 @@ export default function AdminUsers() {
   return (
     <AppShell>
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-slate-900">Quản lý người dùng</h1>
+        <h1 className="flex items-center gap-2 text-xl font-semibold text-slate-900">
+          <UserCog size={20} />
+          Quản lý người dùng
+        </h1>
         <button
           onClick={() => navigate("/admin/users/new")}
-          className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
         >
-          + Tạo tài khoản
+          <Plus size={16} />
+          Tạo tài khoản
         </button>
       </div>
 
@@ -154,6 +159,7 @@ export default function AdminUsers() {
               <div className="flex flex-wrap gap-3">
                 <ConfirmButton
                   label={u.is_active ? "Khoá" : "Mở khoá"}
+                  icon={u.is_active ? Lock : Unlock}
                   confirmMessage={u.is_active ? "Khoá tài khoản này?" : "Mở khoá tài khoản này?"}
                   onConfirm={() => handleToggleActive(u)}
                   className={u.is_active ? "text-sm text-red-600 hover:underline" : "text-sm text-slate-900 hover:underline"}
@@ -162,6 +168,7 @@ export default function AdminUsers() {
                   <>
                     <ConfirmButton
                       label={u.member_profile.status === "active" ? "Treo" : "Mở treo"}
+                      icon={u.member_profile.status === "active" ? PauseCircle : PlayCircle}
                       confirmMessage={
                         u.member_profile.status === "active"
                           ? "Treo tư cách thành viên? Người này sẽ không đăng ký mượn sách được nữa."
@@ -171,14 +178,16 @@ export default function AdminUsers() {
                     />
                     <button
                       onClick={() => handleEditBorrowLimit(u)}
-                      className="text-sm text-slate-700 hover:underline"
+                      className="inline-flex items-center gap-1 text-sm text-slate-700 hover:underline"
                     >
+                      <Settings2 size={14} />
                       Sửa giới hạn
                     </button>
                   </>
                 )}
                 <ConfirmButton
                   label="Xoá"
+                  icon={Trash2}
                   confirmMessage="Xoá vĩnh viễn tài khoản này? Chỉ xoá được nếu chưa có lịch sử mượn."
                   onConfirm={() => handleDelete(u)}
                   className="text-sm text-red-600 hover:underline"
