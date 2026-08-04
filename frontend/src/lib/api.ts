@@ -332,6 +332,27 @@ export function uploadDigitalResource(itemId: number, file: File): Promise<Digit
   });
 }
 
+export interface ExtractedMetadata {
+  title: string | null;
+  isbn: string | null;
+  doi: string | null;
+  publisher: string | null;
+  published_year: number | null;
+  abstract: string | null;
+  matched_author_ids: number[];
+  suggested_author_names: string[];
+  source: "doi_lookup" | "isbn_lookup" | "pdf_metadata" | "ocr_fallback";
+}
+
+export function extractMetadata(file: File): Promise<ExtractedMetadata> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return request<ExtractedMetadata>("/items/extract-metadata", {
+    method: "POST",
+    body: formData,
+  });
+}
+
 export async function downloadDigitalResource(resourceId: number): Promise<Blob> {
   // Không dùng request<T>() vì endpoint này trả file rỗng thân + header
   // X-Accel-Redirect (edge tự lấy bytes từ MinIO), không phải JSON.
