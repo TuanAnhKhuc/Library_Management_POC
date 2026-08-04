@@ -46,8 +46,11 @@ export interface UserOut {
   id: number;
   email: string;
   display_name: string;
+  // role hiệu lực (đã tính temp_role nếu đang elevated) — dùng để gate UI.
   role: UserRole;
   is_active: boolean;
+  base_role: UserRole | null;
+  temp_role_expires_at: string | null;
 }
 
 export function register(input: {
@@ -369,6 +372,12 @@ export interface LoanMemberSummary {
   member_code: string;
 }
 
+export interface LoanProcessedBySummary {
+  user_id: number;
+  display_name: string;
+  role: UserRole;
+}
+
 export interface Loan {
   id: number;
   status: LoanStatus;
@@ -384,6 +393,7 @@ export interface Loan {
   staff_note: string | null;
   auto_approve_at: string | null;
   auto_approved: boolean;
+  processed_by: LoanProcessedBySummary | null;
 }
 
 export interface LoanListResponse {
@@ -493,6 +503,8 @@ export interface AdminUser {
   is_active: boolean;
   created_at: string;
   member_profile: AdminMemberProfile | null;
+  temp_role: UserRole | null;
+  temp_role_expires_at: string | null;
 }
 
 export interface AdminUserListResponse {
@@ -537,4 +549,19 @@ export function updateAdminUser(
 
 export function deleteAdminUser(id: number): Promise<void> {
   return request<void>(`/admin/users/${id}`, { method: "DELETE" });
+}
+
+export function grantTempRole(
+  id: number,
+  role: UserRole,
+  durationMinutes: number
+): Promise<AdminUser> {
+  return request<AdminUser>(`/admin/users/${id}/temp-role`, {
+    method: "POST",
+    body: JSON.stringify({ role, duration_minutes: durationMinutes }),
+  });
+}
+
+export function revokeTempRole(id: number): Promise<AdminUser> {
+  return request<AdminUser>(`/admin/users/${id}/temp-role`, { method: "DELETE" });
 }

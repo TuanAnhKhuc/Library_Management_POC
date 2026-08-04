@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 
 from app.models.catalog import ItemType
 from app.models.loan import LoanStatus
+from app.models.user import UserRole
 
 
 class LoanCreateRequest(BaseModel):
@@ -49,6 +50,14 @@ class LoanMemberSummary(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class LoanProcessedBySummary(BaseModel):
+    user_id: int
+    display_name: str
+    role: UserRole
+
+    model_config = {"from_attributes": True}
+
+
 class LoanOut(BaseModel):
     id: int
     status: LoanStatus
@@ -64,6 +73,10 @@ class LoanOut(BaseModel):
     staff_note: str | None
     auto_approve_at: datetime | None
     auto_approved: bool
+    # Chỉ mang ý nghĩa "duyệt bởi ai" khi status=borrowed và auto_approved=False
+    # — processed_by_user_id trên model được dùng chung cho cả approve/reject/
+    # return/walk-in, xem services/loans.py::approve_loan|reject_loan|return_loan.
+    processed_by: LoanProcessedBySummary | None
 
 
 class LoanListResponse(BaseModel):
