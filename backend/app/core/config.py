@@ -32,6 +32,12 @@ class Settings(BaseSettings):
 
     MAX_BULK_IMPORT_ROWS: int = 500
 
+    # Audit log tự xoá dòng cũ hơn ngưỡng này mỗi lần ghi dòng mới (xem
+    # services/audit.py::log_action) — không cần cron riêng. Mặc định 24h
+    # hợp dev (test nhiều, không cần giữ lâu); lên prod đặt qua .env/env var
+    # thật, vd 2160 (~90 ngày), không cần đổi code.
+    AUDIT_LOG_RETENTION_HOURS: int = 24
+
     CORS_ORIGINS: str = "http://localhost:5173"
     AUTH_RATE_LIMIT: str = "10/minute"
 

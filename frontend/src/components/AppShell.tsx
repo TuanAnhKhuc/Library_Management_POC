@@ -3,6 +3,7 @@ import {
   Clock,
   ClipboardList,
   FolderTree,
+  History,
   Home,
   Library,
   LogOut,
@@ -151,12 +152,20 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </>
         )}
         {isAdmin && (
-          <NavLink to="/admin/users" className={navLinkClass}>
-            <span className="inline-flex items-center gap-1.5">
-              <UserCog size={16} />
-              Quản lý người dùng
-            </span>
-          </NavLink>
+          <>
+            <NavLink to="/admin/users" className={navLinkClass}>
+              <span className="inline-flex items-center gap-1.5">
+                <UserCog size={16} />
+                Quản lý người dùng
+              </span>
+            </NavLink>
+            <NavLink to="/admin/audit-log" className={navLinkClass}>
+              <span className="inline-flex items-center gap-1.5">
+                <History size={16} />
+                Nhật ký
+              </span>
+            </NavLink>
+          </>
         )}
       </nav>
       <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>

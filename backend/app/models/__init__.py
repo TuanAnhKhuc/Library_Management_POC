@@ -1,3 +1,4 @@
+from app.models.audit_log import AuditLog
 from app.models.catalog import (
     Author,
     Category,
@@ -27,4 +28,5 @@ __all__ = [
     "DigitalResource",
     "Loan",
     "LoanStatus",
+    "AuditLog",
 ]

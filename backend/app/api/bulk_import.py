@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session
 from app.auth.service import require_roles
 from app.core.config import settings
 from app.deps import get_db
-from app.models.user import UserRole
+from app.models.user import User, UserRole
 from app.schemas.bulk_import import BulkImportResult
+from app.services.audit import log_action
 from app.services.bulk_import import generate_template, import_items, parse_rows_from_workbook
 
 router = APIRouter(prefix="/items/bulk-import", tags=["catalog"])
@@ -30,7 +31,7 @@ def download_template() -> StreamingResponse:
 def upload_bulk_import(
     file: UploadFile,
     db: Session = Depends(get_db),
-    _current=Depends(_write_roles),
+    current_user: User = Depends(_write_roles),
 ) -> BulkImportResult:
     rows = parse_rows_from_workbook(file.file)
     if len(rows) > settings.MAX_BULK_IMPORT_ROWS:
@@ -41,4 +42,12 @@ def upload_bulk_import(
                 f"{settings.MAX_BULK_IMPORT_ROWS} dòng/lần nhập"
             ),
         )
-    return import_items(db, rows)
+    result = import_items(db, rows)
+    # import_items() tự commit() bên trong nên log ở đây nằm trong 1
+    # transaction riêng, giống create_user ở admin_users.py.
+    log_action(
+        db, current_user, "item.bulk_import",
+        detail=f"tạo {result.created} dòng, lỗi {result.failed} dòng",
+    )
+    db.commit()
+    return result

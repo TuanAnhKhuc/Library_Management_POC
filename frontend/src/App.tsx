@@ -4,6 +4,7 @@ import AdminAuthors from "./pages/AdminAuthors";
 import AdminCategories from "./pages/AdminCategories";
 import AdminUserForm from "./pages/AdminUserForm";
 import AdminUsers from "./pages/AdminUsers";
+import AuditLog from "./pages/AuditLog";
 import BulkImportItems from "./pages/BulkImportItems";
 import CatalogSearch from "./pages/CatalogSearch";
 import Home from "./pages/Home";
@@ -47,6 +48,7 @@ export default function App() {
             <Route element={<RequireRole roles={["admin"]} />}>
               <Route path="/admin/users" element={<AdminUsers />} />
               <Route path="/admin/users/new" element={<AdminUserForm />} />
+              <Route path="/admin/audit-log" element={<AuditLog />} />
             </Route>
           </Route>
         </Routes>

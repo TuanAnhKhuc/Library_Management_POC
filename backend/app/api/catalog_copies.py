@@ -10,6 +10,7 @@ from app.models.loan import Loan
 from app.models.user import User, UserRole
 from app.schemas.catalog import CopyCreate, CopyCurrentLoan, CopyOut, CopyUpdate
 from app.services import loans as loan_service
+from app.services.audit import log_action
 
 router = APIRouter(tags=["catalog"])
 
@@ -55,7 +56,7 @@ def to_copy_out(copy: Copy) -> CopyOut:
 
 @router.post("/items/{item_id}/copies", response_model=CopyOut, status_code=201)
 def create_copy(
-    item_id: int, body: CopyCreate, db: Session = Depends(get_db), _current=Depends(_write_roles)
+    item_id: int, body: CopyCreate, db: Session = Depends(get_db), current_user: User = Depends(_write_roles)
 ) -> CopyOut:
     _get_item_or_404(db, item_id)
     copy = Copy(
@@ -66,6 +67,8 @@ def create_copy(
         acquired_at=body.acquired_at,
     )
     db.add(copy)
+    db.flush()
+    log_action(db, current_user, "copy.create", target_type="copy", target_id=copy.id, detail=copy.barcode)
     db.commit()
     db.refresh(copy)
     return to_copy_out(copy)
@@ -90,13 +93,14 @@ def update_copy(
     copy_id: int,
     body: CopyUpdate,
     db: Session = Depends(get_db),
-    _current=Depends(_write_roles),
+    current_user: User = Depends(_write_roles),
 ) -> CopyOut:
     copy = _get_copy_or_404(db, copy_id)
     if body.shelf_location is not None:
         copy.shelf_location = body.shelf_location
     if body.status is not None:
         copy.status = body.status
+    log_action(db, current_user, "copy.update", target_type="copy", target_id=copy.id, detail=copy.barcode)
     db.commit()
     db.refresh(copy)
     return to_copy_out(copy)
@@ -104,11 +108,12 @@ def update_copy(
 
 @router.delete("/copies/{copy_id}", status_code=204)
 def delete_copy(
-    copy_id: int, db: Session = Depends(get_db), _current=Depends(_write_roles)
+    copy_id: int, db: Session = Depends(get_db), current_user: User = Depends(_write_roles)
 ) -> None:
     copy = _get_copy_or_404(db, copy_id)
     linked = db.execute(select(Loan).where(Loan.copy_id == copy_id)).first()
     if linked is not None:
         raise ConflictError("Copy có lịch sử mượn, không thể xoá")
+    log_action(db, current_user, "copy.delete", target_type="copy", target_id=copy.id, detail=copy.barcode)
     db.delete(copy)
     db.commit()

@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.admin_users import router as admin_users_router
+from app.api.audit_log import router as audit_log_router
 from app.api.auth import router as auth_router
 from app.api.bulk_import import router as bulk_import_router
 from app.api.catalog_authors import router as catalog_authors_router
@@ -61,6 +62,7 @@ app.include_router(catalog_stats_router)
 app.include_router(loans_router)
 app.include_router(members_router)
 app.include_router(admin_users_router)
+app.include_router(audit_log_router)
 
 
 @app.get("/health")
