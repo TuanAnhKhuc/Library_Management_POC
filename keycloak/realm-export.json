@@ -1,0 +1,40 @@
+{
+  "realm": "library-poc",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "clients": [
+    {
+      "clientId": "library-poc-backend",
+      "name": "Library POC backend",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "change-me-in-dev",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:8080/auth/oidc/callback"],
+      "webOrigins": ["http://localhost:8080", "http://localhost:5173"]
+    }
+  ],
+  "users": [
+    {
+      "username": "oidc-demo",
+      "email": "oidc-demo@thuvien.demo",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "OIDC",
+      "lastName": "Demo",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo12345!",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

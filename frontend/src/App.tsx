@@ -13,6 +13,7 @@ import ItemForm from "./pages/ItemForm";
 import Login from "./pages/Login";
 import LoanQueue from "./pages/LoanQueue";
 import MyLoans from "./pages/MyLoans";
+import OidcCallback from "./pages/OidcCallback";
 import Register from "./pages/Register";
 import WalkinLoanForm from "./pages/WalkinLoanForm";
 import RequireAuth from "./routes/RequireAuth";
@@ -25,6 +26,7 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/auth/oidc/callback" element={<OidcCallback />} />
 
           <Route element={<RequireAuth />}>
             <Route path="/" element={<Home />} />

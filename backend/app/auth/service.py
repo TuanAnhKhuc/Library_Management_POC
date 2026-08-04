@@ -13,8 +13,14 @@ from app.models.user import User, UserRole
 
 _PROVIDERS: dict[str, AuthProvider] = {
     "local": LocalAuthProvider(),
-    # "oidc": OIDCAuthProvider(), "ldap": LDAPAuthProvider() -> thêm khi triển
-    # khai thật, xem app/auth/base.py cho interface cần implement.
+    # "ldap": LDAPAuthProvider() -> thêm khi triển khai thật, xem
+    # app/auth/base.py cho interface cần implement.
+    #
+    # OIDC (Keycloak) KHÔNG nằm trong dict này: interface AuthProvider ở
+    # trên chỉ hợp cho xác thực đồng bộ kiểu email/password, không hợp flow
+    # redirect (authorization code) của OIDC — xem app/auth/oidc.py +
+    # app/api/auth_oidc.py, chạy song song với local qua router riêng thay
+    # vì ép vào _PROVIDERS/AUTH_PROVIDER switch.
 }
 
 

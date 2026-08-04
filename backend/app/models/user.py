@@ -21,7 +21,8 @@ class UserRole(str, enum.Enum):
 
 class AuthProviderType(str, enum.Enum):
     local = "local"
-    # oidc, ldap: thêm khi thực sự triển khai, xem app/auth/base.py
+    oidc = "oidc"
+    # ldap: thêm khi thực sự triển khai, xem app/auth/base.py
 
 
 class MemberType(str, enum.Enum):

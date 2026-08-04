@@ -50,6 +50,22 @@ services:
     volumes:
       - minio_data:/data
 
+  # Keycloak dùng làm IdP OIDC cho dev — chạy start-dev (không cần build sẵn
+  # DB riêng cho Keycloak, dùng H2 tạm thời, đủ cho quy mô POC) và tự import
+  # sẵn realm/client/1 user demo lúc khởi động, không cần vào console tạo tay.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    ports:
+      # Trình duyệt (chạy trên host) phải gọi thẳng Keycloak ở đây để redirect
+      # đăng nhập — không đi qua edge, giống port S3 API của MinIO ở trên.
+      - "${KEYCLOAK_PORT:-8081}:8080"
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+
   backend:
     build:
       context: ./backend
@@ -64,6 +80,14 @@ services:
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
       AUTH_PROVIDER: ${AUTH_PROVIDER:-local}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-http://localhost:8081/realms/library-poc}
+      # Backend tự gọi Keycloak qua tên service nội bộ podman — KHÁC với URL
+      # trình duyệt dùng ở trên, xem comment 2-URL trong core/config.py.
+      OIDC_INTERNAL_ISSUER_URL: http://keycloak:8080/realms/library-poc
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-library-poc-backend}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-change-me-in-dev}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-http://localhost:8080/auth/oidc/callback}
+      OIDC_FRONTEND_CALLBACK_URL: ${OIDC_FRONTEND_CALLBACK_URL:-http://localhost:5173/auth/oidc/callback}
       LOAN_PERIOD_DAYS: ${LOAN_PERIOD_DAYS:-14}
       AUTO_APPROVE_ABUNDANT_COPIES_THRESHOLD: ${AUTO_APPROVE_ABUNDANT_COPIES_THRESHOLD:-3}
       AUTO_APPROVE_ABUNDANT_MINUTES: ${AUTO_APPROVE_ABUNDANT_MINUTES:-2}

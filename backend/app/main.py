@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.api.admin_users import router as admin_users_router
 from app.api.audit_log import router as audit_log_router
 from app.api.auth import router as auth_router
+from app.api.auth_oidc import router as auth_oidc_router
 from app.api.bulk_import import router as bulk_import_router
 from app.api.catalog_authors import router as catalog_authors_router
 from app.api.catalog_categories import router as catalog_categories_router
@@ -52,6 +53,7 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 register_exception_handlers(app)
 
 app.include_router(auth_router)
+app.include_router(auth_oidc_router)
 app.include_router(catalog_authors_router)
 app.include_router(catalog_categories_router)
 app.include_router(bulk_import_router)

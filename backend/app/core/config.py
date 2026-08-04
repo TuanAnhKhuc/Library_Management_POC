@@ -19,6 +19,22 @@ class Settings(BaseSettings):
 
     AUTH_PROVIDER: str = "local"
 
+    # OIDC (Keycloak) — song song với local, không thay thế. 2 URL khác nhau
+    # vì trình duyệt (máy host) và backend (container podman) nhìn thấy
+    # Keycloak ở 2 địa chỉ khác nhau — y hệt pattern MINIO_ENDPOINT phía dưới:
+    #   OIDC_ISSUER_URL: browser dùng để redirect /authorize, và dùng so khớp
+    #     claim "iss" trong ID token trả về (phải khớp "frontend URL" cấu
+    #     hình trong Keycloak realm).
+    #   OIDC_INTERNAL_ISSUER_URL: backend tự gọi server-to-server (đổi code
+    #     lấy token, tải JWKS) — override riêng cho backend trong
+    #     podman-compose.yml, giống MINIO_ENDPOINT.
+    OIDC_ISSUER_URL: str = "http://localhost:8081/realms/library-poc"
+    OIDC_INTERNAL_ISSUER_URL: str = "http://keycloak:8080/realms/library-poc"
+    OIDC_CLIENT_ID: str = "library-poc-backend"
+    OIDC_CLIENT_SECRET: str = "change-me-in-dev"
+    OIDC_REDIRECT_URI: str = "http://localhost:8080/auth/oidc/callback"
+    OIDC_FRONTEND_CALLBACK_URL: str = "http://localhost:5173/auth/oidc/callback"
+
     LOAN_PERIOD_DAYS: int = 14
 
     # Ngưỡng tự động duyệt phiếu mượn khi không có phiếu nào khác đang chờ

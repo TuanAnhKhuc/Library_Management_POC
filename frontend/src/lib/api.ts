@@ -566,6 +566,12 @@ export function revokeTempRole(id: number): Promise<AdminUser> {
   return request<AdminUser>(`/admin/users/${id}/temp-role`, { method: "DELETE" });
 }
 
+// Điều hướng cả trang (window.location), không phải fetch() — đây là bước
+// mở đầu 1 redirect flow OIDC, backend sẽ tự redirect tiếp sang Keycloak.
+export function getOidcLoginUrl(): string {
+  return `${API_URL}/auth/oidc/login`;
+}
+
 export interface AuditLogEntry {
   id: number;
   actor_display_name: string;
