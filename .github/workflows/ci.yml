@@ -27,12 +27,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          # Cache dự phòng: chỉ tăng tốc *tải* wheel khi cache venv bên dưới
+          # miss (requirements đổi) — không giúp bỏ qua bước cài đặt.
           cache: pip
           cache-dependency-path: backend/requirements-dev.txt
 
+      # Cache toàn bộ venv đã cài xong, khoá theo hash 2 file requirements —
+      # khi requirements không đổi giữa các lần chạy, bỏ hẳn bước pip install
+      # (chỉ phục hồi thư mục .venv), không phải tải/cài lại dependency mỗi
+      # lần test như trước. An toàn cache-path tuyệt đối vì GitHub-hosted
+      # runner luôn checkout vào cùng 1 đường dẫn cố định cho cùng 1 repo.
+      - name: Cache backend virtualenv
+        id: backend-venv-cache
+        uses: actions/cache@v4
+        with:
+          path: backend/.venv
+          key: backend-venv-${{ runner.os }}-py3.12-${{ hashFiles('backend/requirements.txt', 'backend/requirements-dev.txt') }}
+
       - name: Install backend dependencies
+        if: steps.backend-venv-cache.outputs.cache-hit != 'true'
         working-directory: backend
-        run: pip install -r requirements-dev.txt
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r requirements-dev.txt
 
       - name: Start MinIO
         # cú pháp `services:` của GitHub Actions không cho override command
@@ -60,7 +77,7 @@ jobs:
         working-directory: backend
         env:
           TEST_DATABASE_URL: postgresql+psycopg://library:library@localhost:5433/library_test
-        run: pytest -v
+        run: .venv/bin/pytest -v
 
   frontend-build:
     runs-on: ubuntu-latest
@@ -70,10 +87,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+          # Cache dự phòng: chỉ tăng tốc tải package khi cache node_modules
+          # bên dưới miss (package-lock.json đổi).
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      - name: Cache frontend node_modules
+        id: frontend-node-modules-cache
+        uses: actions/cache@v4
+        with:
+          path: frontend/node_modules
+          key: frontend-node-modules-${{ runner.os }}-node20-${{ hashFiles('frontend/package-lock.json') }}
+
       - name: Install frontend dependencies
+        if: steps.frontend-node-modules-cache.outputs.cache-hit != 'true'
         working-directory: frontend
         run: npm ci
 
