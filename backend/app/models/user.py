@@ -50,12 +50,40 @@ class User(Base):
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
 
+    # Cấp quyền tạm thời có hạn (vd đổi Librarian -> Admin trong 1h để test) —
+    # role gốc ở cột `role` phía trên KHÔNG đổi, chỉ effective_role bị ảnh
+    # hưởng. Không cần job nền revert: role được đọc tươi mỗi request
+    # (get_current_user), nên chỉ cần so sánh temp_role_expires_at với thời
+    # điểm hiện tại lúc đọc — giống cách AutoApproveBadge đếm ngược ở
+    # frontend, không cần mutate DB khi hết hạn.
+    temp_role: Mapped[UserRole | None] = mapped_column(
+        Enum(UserRole, name="user_temp_role", native_enum=False, create_constraint=True, length=20),
+        nullable=True,
+    )
+    temp_role_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    temp_role_granted_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
     auth_identities: Mapped[list["AuthIdentity"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
     member_profile: Mapped["MemberProfile | None"] = relationship(
         back_populates="user", cascade="all, delete-orphan", uselist=False
     )
+    temp_role_granted_by: Mapped["User | None"] = relationship(
+        remote_side="User.id", foreign_keys=[temp_role_granted_by_user_id]
+    )
+
+    @property
+    def effective_role(self) -> UserRole:
+        if (
+            self.temp_role is not None
+            and self.temp_role_expires_at is not None
+            and self.temp_role_expires_at > datetime.now(timezone.utc)
+        ):
+            return self.temp_role
+        return self.role
 
 
 class AuthIdentity(Base):

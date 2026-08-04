@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -14,6 +16,7 @@ from app.schemas.admin_user import (
     AdminUserListResponse,
     AdminUserOut,
     AdminUserUpdate,
+    TempRoleGrant,
 )
 
 router = APIRouter(prefix="/admin/users", tags=["admin"])
@@ -133,3 +136,35 @@ def delete_user(
         raise ConflictError(
             "Không thể xoá tài khoản đã có lịch sử mượn — hãy khoá tài khoản thay vì xoá"
         ) from exc
+
+
+@router.post("/{user_id}/temp-role", response_model=AdminUserOut)
+def grant_temp_role(
+    user_id: int,
+    body: TempRoleGrant,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(_admin_only),
+) -> User:
+    # Cho phép tự cấp cho chính mình (vd admin muốn tạm test giao diện
+    # librarian) — không cần guard như is_active self-lock vì elevation luôn
+    # tự hết hạn, rủi ro tự khoá vĩnh viễn không có.
+    user = _get_user_or_404(db, user_id)
+    user.temp_role = body.role
+    user.temp_role_expires_at = datetime.now(timezone.utc) + timedelta(minutes=body.duration_minutes)
+    user.temp_role_granted_by_user_id = current_user.id
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.delete("/{user_id}/temp-role", response_model=AdminUserOut)
+def revoke_temp_role(
+    user_id: int, db: Session = Depends(get_db), _current=Depends(_admin_only)
+) -> User:
+    user = _get_user_or_404(db, user_id)
+    user.temp_role = None
+    user.temp_role_expires_at = None
+    user.temp_role_granted_by_user_id = None
+    db.commit()
+    db.refresh(user)
+    return user

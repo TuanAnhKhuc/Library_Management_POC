@@ -19,6 +19,11 @@ class AdminUserUpdate(BaseModel):
     borrow_limit: int | None = Field(default=None, ge=1)
 
 
+class TempRoleGrant(BaseModel):
+    role: UserRole
+    duration_minutes: int = Field(ge=1, le=1440)
+
+
 class AdminMemberProfileOut(BaseModel):
     member_code: str
     member_type: MemberType
@@ -32,10 +37,14 @@ class AdminUserOut(BaseModel):
     id: int
     email: str
     display_name: str
+    # role gốc (không swap sang temp_role) — đây là view admin quản lý người
+    # khác, cần thấy rõ role thật; trạng thái elevation hiện riêng 2 field dưới.
     role: UserRole
     is_active: bool
     created_at: datetime
     member_profile: AdminMemberProfileOut | None
+    temp_role: UserRole | None
+    temp_role_expires_at: datetime | None
 
     model_config = {"from_attributes": True}
 
