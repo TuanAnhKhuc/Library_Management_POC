@@ -12,6 +12,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.catalog import Author
+from app.models.user import User
+from app.services.audit import log_action
+from app.services.authors import get_or_create_author
 from app.services.text_normalize import normalize_vi
 
 # Chỉ cần chuỗi bắt đầu "10." — đúng chuẩn DOI (Digital Object Identifier),
@@ -44,6 +47,9 @@ class ExtractedMetadata:
     abstract: str | None = None
     matched_author_ids: list[int] = field(default_factory=list)
     suggested_author_names: list[str] = field(default_factory=list)
+    # Tác giả được TỰ ĐỘNG TẠO mới (chỉ xảy ra khi source == "doi_lookup") —
+    # rỗng cho mọi nguồn khác.
+    created_author_names: list[str] = field(default_factory=list)
     # "doi_lookup" | "isbn_lookup" | "pdf_metadata" | "ocr_fallback" — frontend
     # dùng để báo độ tin cậy (2 cái sau nên nhắc admin kiểm tra kỹ hơn).
     source: str = "pdf_metadata"
@@ -151,30 +157,65 @@ def lookup_isbn_openlibrary(isbn: str) -> dict | None:
     }
 
 
+def _best_match(existing: list, normalized: str) -> int | None:
+    best_id, best_score = None, 0
+    for author_id, author_normalized in existing:
+        score = fuzz.ratio(normalized, author_normalized)
+        if score > best_score:
+            best_id, best_score = author_id, score
+    return best_id if best_score >= _FUZZY_MATCH_THRESHOLD else None
+
+
 def match_authors(db: Session, names: list[str]) -> tuple[list[int], list[str]]:
     """So khớp gần đúng tên tác giả trích xuất với Author đã có — CHỈ gợi ý,
     không tự tạo Author mới cho tên không khớp (tránh OCR đọc sai tên/dấu
-    tạo rác vào bảng tác giả)."""
+    tạo rác vào bảng tác giả). Dùng cho các nguồn độ tin cậy thấp hơn (OCR,
+    metadata PDF nhúng sẵn, ISBN). Với DOI đã xác minh qua CrossRef, xem
+    match_or_create_authors bên dưới."""
     existing = db.execute(select(Author.id, Author.name_normalized)).all()
     matched_ids: list[int] = []
     unmatched: list[str] = []
     for name in names:
         if not name or not name.strip():
             continue
-        normalized = normalize_vi(name)
-        best_id, best_score = None, 0
-        for author_id, author_normalized in existing:
-            score = fuzz.ratio(normalized, author_normalized)
-            if score > best_score:
-                best_id, best_score = author_id, score
-        if best_score >= _FUZZY_MATCH_THRESHOLD and best_id is not None:
-            matched_ids.append(best_id)
+        author_id = _best_match(existing, normalize_vi(name))
+        if author_id is not None:
+            matched_ids.append(author_id)
         else:
             unmatched.append(name)
     return matched_ids, unmatched
 
 
-def extract_item_metadata(db: Session, data: bytes, max_pages: int | None = None) -> ExtractedMetadata:
+def match_or_create_authors(db: Session, names: list[str]) -> tuple[list[int], list[tuple[int, str]]]:
+    """Giống match_authors, nhưng tên không khớp thì TỰ TẠO Author mới ngay
+    thay vì chỉ gợi ý — chỉ gọi khi nguồn dữ liệu là DOI đã xác minh qua
+    CrossRef (source == "doi_lookup"). Khác với OCR/metadata PDF tự khai
+    (không có cấu trúc, dễ đọc sai), tên tác giả từ CrossRef được tách sẵn
+    theo given/family name có cấu trúc rõ ràng từ 1 nguồn dữ liệu học thuật
+    đáng tin — đủ tin cậy để không cần admin xác nhận thủ công.
+
+    Trả về (matched_ids gồm cả author vừa tạo, [(author_id, tên) vừa tạo])."""
+    existing = db.execute(select(Author.id, Author.name_normalized)).all()
+    matched_ids: list[int] = []
+    created: list[tuple[int, str]] = []
+    for name in names:
+        if not name or not name.strip():
+            continue
+        normalized = normalize_vi(name)
+        author_id = _best_match(existing, normalized)
+        if author_id is not None:
+            matched_ids.append(author_id)
+            continue
+        author = get_or_create_author(db, name)
+        matched_ids.append(author.id)
+        created.append((author.id, name))
+        existing.append((author.id, author.name_normalized))
+    return matched_ids, created
+
+
+def extract_item_metadata(
+    db: Session, data: bytes, actor: User | None = None, max_pages: int | None = None
+) -> ExtractedMetadata:
     max_pages = max_pages or settings.PDF_EXTRACT_MAX_PAGES
     try:
         text, pdf_meta = _read_pdf_text_and_meta(data, max_pages)
@@ -227,5 +268,19 @@ def extract_item_metadata(db: Session, data: bytes, max_pages: int | None = None
         if pdf_meta.get("author"):
             author_names = [pdf_meta["author"]]
 
-    result.matched_author_ids, result.suggested_author_names = match_authors(db, author_names)
+    if source == "doi_lookup":
+        result.matched_author_ids, created = match_or_create_authors(db, author_names)
+        result.created_author_names = [name for _, name in created]
+        if actor is not None:
+            for author_id, name in created:
+                log_action(
+                    db,
+                    actor,
+                    "author.create",
+                    target_type="author",
+                    target_id=author_id,
+                    detail=f"{name} (tự động, trích xuất từ DOI {doi})",
+                )
+    else:
+        result.matched_author_ids, result.suggested_author_names = match_authors(db, author_names)
     return result

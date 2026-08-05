@@ -7,8 +7,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.catalog import Author, Category, Copy, Item, ItemAuthor, ItemCategory, ItemType
+from app.models.catalog import Category, Copy, Item, ItemAuthor, ItemCategory, ItemType
 from app.schemas.bulk_import import BulkImportResult, BulkImportRowError
+from app.services.authors import get_or_create_author
 from app.services.text_normalize import normalize_vi
 
 HEADERS = [
@@ -91,19 +92,6 @@ def _split_names(val: str | None) -> list[str]:
     return [p.strip() for p in val.split(";") if p.strip()]
 
 
-def _get_or_create_author(db: Session, name: str) -> Author:
-    normalized = normalize_vi(name)
-    existing = db.execute(
-        select(Author).where(Author.name_normalized == normalized)
-    ).scalar_one_or_none()
-    if existing is not None:
-        return existing
-    author = Author(full_name=name, name_normalized=normalized)
-    db.add(author)
-    db.flush()
-    return author
-
-
 def _get_or_create_category(db: Session, name: str) -> Category:
     existing = db.execute(select(Category).where(Category.name == name)).scalar_one_or_none()
     if existing is not None:
@@ -149,7 +137,7 @@ def _create_item_from_row(db: Session, row: dict) -> Item:
     db.flush()
 
     for name in _split_names(_get(row, "tac_gia")):
-        author = _get_or_create_author(db, name)
+        author = get_or_create_author(db, name)
         db.add(ItemAuthor(item_id=item.id, author_id=author.id))
 
     for name in _split_names(_get(row, "danh_muc")):

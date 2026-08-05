@@ -341,6 +341,7 @@ export interface ExtractedMetadata {
   abstract: string | null;
   matched_author_ids: number[];
   suggested_author_names: string[];
+  created_author_names: string[];
   source: "doi_lookup" | "isbn_lookup" | "pdf_metadata" | "ocr_fallback";
 }
 
