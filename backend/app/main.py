@@ -23,6 +23,7 @@ from app.api.catalog_stats import router as catalog_stats_router
 from app.api.loans import router as loans_router
 from app.api.members import router as members_router
 from app.api.metadata_extraction import router as metadata_extraction_router
+from app.api.reservations import router as reservations_router
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
 from app.core.rate_limit import limiter
@@ -63,6 +64,7 @@ app.include_router(catalog_copies_router)
 app.include_router(catalog_digital_resources_router)
 app.include_router(catalog_stats_router)
 app.include_router(loans_router)
+app.include_router(reservations_router)
 app.include_router(members_router)
 app.include_router(admin_users_router)
 app.include_router(audit_log_router)

@@ -80,7 +80,7 @@ export function me(): Promise<UserOut> {
 // --- Catalog ---
 
 export type ItemType = "book" | "thesis" | "paper";
-export type CopyStatus = "available" | "borrowed" | "lost" | "damaged" | "reserved";
+export type CopyStatus = "available" | "borrowed" | "lost" | "damaged" | "reserved" | "on_hold";
 
 export interface Author {
   id: number;
@@ -503,6 +503,59 @@ export function getLoanPendingSummary(): Promise<LoanPendingSummary> {
 
 export function searchMembers(q?: string): Promise<Member[]> {
   return request<Member[]>(`/members${buildQuery({ q })}`);
+}
+
+// --- Reservations (đặt trước / hàng đợi giữ chỗ) ---
+
+export type ReservationStatus = "waiting" | "ready" | "fulfilled" | "cancelled" | "expired";
+
+export interface Reservation {
+  id: number;
+  status: ReservationStatus;
+  item: LoanItemSummary;
+  member: LoanMemberSummary;
+  requested_at: string;
+  // null khi status khác "waiting" — không còn ý nghĩa xếp hàng.
+  queue_position: number | null;
+  held_copy: LoanCopySummary | null;
+  ready_at: string | null;
+  pickup_expires_at: string | null;
+  fulfilled_loan_id: number | null;
+}
+
+export interface ReservationListResponse {
+  items: Reservation[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export function createReservation(itemId: number): Promise<Reservation> {
+  return request<Reservation>("/reservations", {
+    method: "POST",
+    body: JSON.stringify({ item_id: itemId }),
+  });
+}
+
+export function listMyReservations(status?: ReservationStatus): Promise<Reservation[]> {
+  return request<Reservation[]>(`/reservations/me${buildQuery({ status })}`);
+}
+
+export function listReservations(params: {
+  status?: ReservationStatus;
+  item_q?: string;
+  page?: number;
+  page_size?: number;
+}): Promise<ReservationListResponse> {
+  return request<ReservationListResponse>(`/reservations${buildQuery(params)}`);
+}
+
+export function cancelReservation(id: number): Promise<Reservation> {
+  return request<Reservation>(`/reservations/${id}/cancel`, { method: "POST" });
+}
+
+export function fulfillReservation(id: number): Promise<Reservation> {
+  return request<Reservation>(`/reservations/${id}/fulfill`, { method: "POST" });
 }
 
 // --- Admin: quản lý user (chỉ Admin, không phải Librarian) ---

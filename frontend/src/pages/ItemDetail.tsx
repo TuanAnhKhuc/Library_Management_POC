@@ -13,8 +13,11 @@ import {
   ItemDetail as ItemDetailType,
   ItemType,
   Loan,
+  Reservation,
   cancelLoan,
+  cancelReservation,
   createCopy,
+  createReservation,
   deleteCopy,
   deleteDigitalResource,
   deleteItem,
@@ -23,6 +26,7 @@ import {
   listCopies,
   listDigitalResources,
   listMyLoans,
+  listMyReservations,
   requestLoan,
   updateCopy,
   uploadDigitalResource,
@@ -35,7 +39,12 @@ const statusLabel: Record<CopyStatus, string> = {
   lost: "Mất",
   damaged: "Hư hỏng",
   reserved: "Đã đặt trước",
+  on_hold: "Đang giữ chỗ",
 };
+// on_hold bị loại khỏi dropdown admin tự sửa tay — trạng thái này chỉ nên
+// đổi qua luồng hệ thống (reservations), staff set tay sẽ làm lệch dữ liệu
+// với bản ghi Reservation đang giữ copy đó.
+const manualStatusOptions = Object.entries(statusLabel).filter(([value]) => value !== "on_hold");
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -61,6 +70,8 @@ export default function ItemDetail() {
   const [myLoan, setMyLoan] = useState<Loan | null>(null);
   const [requestNote, setRequestNote] = useState("");
   const [requesting, setRequesting] = useState(false);
+  const [myReservation, setMyReservation] = useState<Reservation | null>(null);
+  const [reserving, setReserving] = useState(false);
 
   function reload() {
     getItem(itemId).then(setItem).catch((err) => setError(err.message));
@@ -80,8 +91,21 @@ export default function ItemDetail() {
       .catch(() => {});
   }
 
+  function refreshMyReservation() {
+    if (!isBorrower) return;
+    listMyReservations()
+      .then((reservations) => {
+        const active = reservations.find(
+          (r) => r.item.id === itemId && (r.status === "waiting" || r.status === "ready")
+        );
+        setMyReservation(active ?? null);
+      })
+      .catch(() => {});
+  }
+
   useEffect(reload, [itemId]);
   useEffect(refreshMyLoan, [itemId, isBorrower]);
+  useEffect(refreshMyReservation, [itemId, isBorrower]);
 
   async function handleRequestLoan(e: FormEvent) {
     e.preventDefault();
@@ -103,6 +127,26 @@ export default function ItemDetail() {
     if (!myLoan) return;
     await cancelLoan(myLoan.id);
     refreshMyLoan();
+    reload();
+  }
+
+  async function handleReserve() {
+    setError(null);
+    setReserving(true);
+    try {
+      await createReservation(itemId);
+      refreshMyReservation();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Đặt trước thất bại");
+    } finally {
+      setReserving(false);
+    }
+  }
+
+  async function handleCancelMyReservation() {
+    if (!myReservation) return;
+    await cancelReservation(myReservation.id);
+    refreshMyReservation();
     reload();
   }
 
@@ -257,8 +301,36 @@ export default function ItemDetail() {
                 {requesting ? "Đang gửi..." : "Gửi yêu cầu mượn"}
               </button>
             </form>
+          ) : myReservation ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-slate-700">
+                {myReservation.status === "waiting"
+                  ? `Bạn đang chờ trong hàng đợi đặt trước — vị trí ${myReservation.queue_position}.`
+                  : `Đã có bản sao giữ riêng cho bạn — hãy đến lấy trước ${
+                      myReservation.pickup_expires_at
+                        ? new Date(myReservation.pickup_expires_at).toLocaleString("vi-VN")
+                        : ""
+                    }.`}
+              </p>
+              <ConfirmButton
+                label="Huỷ đặt trước"
+                icon={XCircle}
+                confirmMessage="Huỷ yêu cầu đặt trước này?"
+                onConfirm={handleCancelMyReservation}
+                className="text-sm text-red-600 hover:underline"
+              />
+            </div>
           ) : (
-            <p className="text-sm text-slate-500">Hiện không còn bản sao trống để mượn.</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-slate-500">Hiện không còn bản sao trống để mượn.</p>
+              <button
+                onClick={handleReserve}
+                disabled={reserving}
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                {reserving ? "Đang gửi..." : "Đặt trước"}
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -328,7 +400,7 @@ export default function ItemDetail() {
                   onChange={(e) => handleCopyStatusChange(c, e.target.value as CopyStatus)}
                   className="rounded-md border border-slate-300 px-2 py-1 text-xs"
                 >
-                  {Object.entries(statusLabel).map(([value, label]) => (
+                  {manualStatusOptions.map(([value, label]) => (
                     <option key={value} value={value}>
                       {label}
                     </option>

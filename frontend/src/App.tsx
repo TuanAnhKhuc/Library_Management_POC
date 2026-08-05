@@ -14,8 +14,10 @@ import ItemForm from "./pages/ItemForm";
 import Login from "./pages/Login";
 import LoanQueue from "./pages/LoanQueue";
 import MyLoans from "./pages/MyLoans";
+import MyReservations from "./pages/MyReservations";
 import OidcCallback from "./pages/OidcCallback";
 import Register from "./pages/Register";
+import ReservationQueue from "./pages/ReservationQueue";
 import WalkinLoanForm from "./pages/WalkinLoanForm";
 import RequireAuth from "./routes/RequireAuth";
 import RequireRole from "./routes/RequireRole";
@@ -37,6 +39,7 @@ export default function App() {
 
             <Route element={<RequireRole roles={["student", "staff"]} />}>
               <Route path="/loans/me" element={<MyLoans />} />
+              <Route path="/reservations/me" element={<MyReservations />} />
             </Route>
 
             <Route element={<RequireRole roles={["admin", "librarian"]} />}>
@@ -47,6 +50,7 @@ export default function App() {
               <Route path="/admin/categories" element={<AdminCategories />} />
               <Route path="/admin/loans" element={<LoanQueue />} />
               <Route path="/admin/loans/new" element={<WalkinLoanForm />} />
+              <Route path="/admin/reservations" element={<ReservationQueue />} />
             </Route>
 
             <Route element={<RequireRole roles={["admin"]} />}>
