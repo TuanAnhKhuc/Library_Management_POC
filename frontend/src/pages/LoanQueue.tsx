@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Ban, Check, ClipboardList, Plus } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import ApprovalIndicator from "../components/ApprovalIndicator";
 import AppShell from "../components/AppShell";
 import Badge from "../components/Badge";
@@ -28,9 +28,12 @@ const PAGE_SIZE = 15;
 
 export default function LoanQueue() {
   const navigate = useNavigate();
+  // Cho phép trang khác (vd Quản lý người dùng, nút "Xem lịch sử") điều
+  // hướng thẳng tới đây kèm sẵn bộ lọc, thay vì bắt admin gõ tay lại.
+  const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<LoanStatus | "">("");
   const [overdueOnly, setOverdueOnly] = useState(false);
-  const [memberQ, setMemberQ] = useState("");
+  const [memberQ, setMemberQ] = useState(searchParams.get("member_q") ?? "");
   const [itemQ, setItemQ] = useState("");
   const [page, setPage] = useState(1);
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  History,
   Lock,
   PauseCircle,
   PlayCircle,
@@ -242,6 +243,13 @@ export default function AdminUsers() {
                     Tạm nâng quyền
                   </button>
                 )}
+                <button
+                  onClick={() => navigate(`/admin/loans?member_q=${encodeURIComponent(u.email)}`)}
+                  className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-slate-700 hover:underline"
+                >
+                  <History size={14} />
+                  Xem lịch sử
+                </button>
                 <ConfirmButton
                   label={u.is_active ? "Khoá" : "Mở khoá"}
                   icon={u.is_active ? Lock : Unlock}
@@ -273,7 +281,7 @@ export default function AdminUsers() {
                 <ConfirmButton
                   label="Xoá"
                   icon={Trash2}
-                  confirmMessage="Xoá vĩnh viễn tài khoản này? Chỉ xoá được nếu chưa có lịch sử mượn."
+                  confirmMessage="Xoá vĩnh viễn tài khoản này? Chỉ xoá được nếu không còn phiếu mượn/đặt trước đang xử lý."
                   onConfirm={() => handleDelete(u)}
                   className="text-sm text-red-600 hover:underline"
                 />

@@ -238,6 +238,29 @@ def test_student_cannot_list_all_reservations(client, student_headers):
     assert resp.status_code == 403
 
 
+def test_staff_list_reservations_filter_by_member(client, admin_headers, student_headers):
+    item_id, _ = _make_item_with_copies(client, admin_headers, n_copies=1)
+    client.post("/loans/request", json={"item_id": item_id}, headers=student_headers)
+    loan_id = client.get("/loans/me", headers=student_headers).json()[0]["id"]
+    client.post(f"/loans/{loan_id}/approve", headers=admin_headers)
+
+    findable = _register_and_login(client, "findable-by-email@example.com")
+    _reserve(client, findable, item_id)
+
+    resp = client.get(
+        "/reservations", params={"member_q": "findable-by-email"}, headers=admin_headers
+    )
+    assert resp.status_code == 200
+    items = resp.json()["items"]
+    assert len(items) == 1
+    assert items[0]["member"]["display_name"] == "Reservation Test User"
+
+    resp_none = client.get(
+        "/reservations", params={"member_q": "no-such-member-xyz"}, headers=admin_headers
+    )
+    assert resp_none.json()["items"] == []
+
+
 def test_my_reservations_returns_only_own(client, admin_headers, student_headers):
     item_id, _ = _make_item_with_copies(client, admin_headers, n_copies=1)
     client.post("/loans/request", json={"item_id": item_id}, headers=student_headers)

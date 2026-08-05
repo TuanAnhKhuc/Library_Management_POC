@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, Integer
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -23,8 +23,12 @@ class Reservation(Base):
     item_id: Mapped[int] = mapped_column(
         ForeignKey("items.id", ondelete="RESTRICT"), nullable=False, index=True
     )
-    member_user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    # SET NULL (không RESTRICT) — cho phép xoá tài khoản có lịch sử đặt trước
+    # đã kết thúc, miễn không còn Reservation nào đang hoạt động (xem
+    # services/members.py::has_active_borrowing_activity). "Ai đã đặt trước"
+    # không mất nhờ snapshot 3 cột member_* bên dưới.
+    member_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
     status: Mapped[ReservationStatus] = mapped_column(
         Enum(
@@ -51,6 +55,11 @@ class Reservation(Base):
     fulfilled_loan_id: Mapped[int | None] = mapped_column(
         ForeignKey("loans.id", ondelete="SET NULL"), nullable=True
     )
+    # Snapshot danh tính người đặt trước tại thời điểm tạo — giữ nguyên
+    # trong lịch sử kể cả sau khi tài khoản đó bị xoá.
+    member_display_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    member_email: Mapped[str] = mapped_column(String(255), nullable=False)
+    member_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
@@ -62,6 +71,6 @@ class Reservation(Base):
     )
 
     item: Mapped["Item"] = relationship()  # noqa: F821
-    member: Mapped["User"] = relationship()  # noqa: F821
+    member: Mapped["User | None"] = relationship()  # noqa: F821
     held_copy: Mapped["Copy | None"] = relationship()  # noqa: F821
     fulfilled_loan: Mapped["Loan | None"] = relationship()  # noqa: F821
