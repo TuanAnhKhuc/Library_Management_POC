@@ -29,11 +29,18 @@ class Loan(Base):
     copy_id: Mapped[int] = mapped_column(
         ForeignKey("copies.id", ondelete="RESTRICT"), nullable=False, index=True
     )
-    member_user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    # SET NULL (không RESTRICT) — cho phép xoá tài khoản đã có lịch sử mượn
+    # nếu không còn phiếu nào đang hoạt động (xem services/members.py::
+    # has_active_borrowing_activity). "Ai đã mượn" không bị mất khi đó nhờ
+    # snapshot member_display_name/member_email/member_code bên dưới, cùng
+    # triết lý với AuditLog.actor_display_name/actor_email.
+    member_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    requested_by_user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    # SET NULL — field này chưa từng được đọc/hiển thị ở đâu (chỉ ghi lúc
+    # tạo), nên không cần snapshot riêng, chỉ cần không chặn xoá tài khoản.
+    requested_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     processed_by_user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
@@ -54,6 +61,11 @@ class Loan(Base):
     auto_approved: Mapped[bool] = mapped_column(default=False, nullable=False)
     member_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
     staff_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Snapshot danh tính người mượn tại thời điểm tạo phiếu — giữ nguyên
+    # trong lịch sử kể cả sau khi tài khoản đó bị xoá.
+    member_display_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    member_email: Mapped[str] = mapped_column(String(255), nullable=False)
+    member_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
@@ -65,6 +77,6 @@ class Loan(Base):
     )
 
     copy: Mapped["Copy"] = relationship(back_populates="loans")  # noqa: F821
-    member: Mapped["User"] = relationship(foreign_keys=[member_user_id])  # noqa: F821
-    requested_by: Mapped["User"] = relationship(foreign_keys=[requested_by_user_id])  # noqa: F821
+    member: Mapped["User | None"] = relationship(foreign_keys=[member_user_id])  # noqa: F821
+    requested_by: Mapped["User | None"] = relationship(foreign_keys=[requested_by_user_id])  # noqa: F821
     processed_by: Mapped["User | None"] = relationship(foreign_keys=[processed_by_user_id])  # noqa: F821

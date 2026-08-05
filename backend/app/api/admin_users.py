@@ -19,6 +19,7 @@ from app.schemas.admin_user import (
     TempRoleGrant,
 )
 from app.services.audit import log_action
+from app.services.members import has_active_borrowing_activity
 
 router = APIRouter(prefix="/admin/users", tags=["admin"])
 
@@ -142,6 +143,18 @@ def delete_user(
         raise ConflictError("Không thể tự xoá tài khoản của chính mình")
 
     user = _get_user_or_404(db, user_id)
+
+    # Chỉ chặn khi còn phiếu mượn/đặt trước ĐANG XỬ LÝ — lịch sử đã kết thúc
+    # (đã trả/đã lấy/đã huỷ/hết hạn) không còn chặn xoá, xem
+    # services/members.py::has_active_borrowing_activity. "Ai đã mượn" trong
+    # lịch sử cũ vẫn giữ nguyên nhờ snapshot trên Loan/Reservation, không dựa
+    # vào FK RESTRICT nữa.
+    if has_active_borrowing_activity(db, user.id):
+        raise ConflictError(
+            "Không thể xoá tài khoản còn phiếu mượn/đặt trước đang xử lý — "
+            "hãy khoá tài khoản thay vì xoá, hoặc đợi xử lý xong."
+        )
+
     deleted_email = user.email
     try:
         log_action(
@@ -153,7 +166,7 @@ def delete_user(
     except IntegrityError as exc:
         db.rollback()
         raise ConflictError(
-            "Không thể xoá tài khoản đã có lịch sử mượn — hãy khoá tài khoản thay vì xoá"
+            "Không thể xoá tài khoản này do còn dữ liệu liên quan khác."
         ) from exc
 
 

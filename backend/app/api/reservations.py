@@ -5,7 +5,7 @@ from app.auth.service import get_current_user, require_roles
 from app.deps import get_db
 from app.models.reservation import Reservation, ReservationStatus
 from app.models.user import User, UserRole
-from app.schemas.loan import LoanCopySummary, LoanItemSummary, LoanMemberSummary
+from app.schemas.loan import LoanCopySummary, LoanItemSummary, build_member_summary
 from app.schemas.reservation import (
     ReservationCreateRequest,
     ReservationListResponse,
@@ -31,12 +31,11 @@ def _to_reservation_out(db: Session, reservation: Reservation) -> ReservationOut
         id=reservation.id,
         status=reservation.status,
         item=LoanItemSummary.model_validate(reservation.item),
-        member=LoanMemberSummary(
-            user_id=reservation.member.id,
-            display_name=reservation.member.display_name,
-            member_code=reservation.member.member_profile.member_code
-            if reservation.member.member_profile
-            else "",
+        member=build_member_summary(
+            reservation.member,
+            display_name=reservation.member_display_name,
+            email=reservation.member_email,
+            member_code=reservation.member_code,
         ),
         requested_at=reservation.requested_at,
         queue_position=position,
@@ -76,13 +75,14 @@ def list_my_reservations(
 def list_reservations(
     status_filter: ReservationStatus | None = Query(default=None, alias="status"),
     item_q: str | None = Query(default=None),
+    member_q: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
     _current=Depends(_staff_roles),
 ) -> ReservationListResponse:
     rows, total = reservation_service.list_reservations(
-        db, status=status_filter, item_q=item_q, page=page, page_size=page_size
+        db, status=status_filter, item_q=item_q, member_q=member_q, page=page, page_size=page_size
     )
     rows = [reservation_service.maybe_expire_reservation(db, r) for r in rows]
     return ReservationListResponse(

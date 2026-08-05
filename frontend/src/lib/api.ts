@@ -388,7 +388,9 @@ export interface LoanCopySummary {
 }
 
 export interface LoanMemberSummary {
-  user_id: number;
+  // null khi tài khoản người mượn/đặt trước đã bị xoá — display_name/
+  // member_code khi đó là giá trị snapshot (vẫn luôn có, không rỗng).
+  user_id: number | null;
   display_name: string;
   member_code: string;
 }
@@ -544,6 +546,7 @@ export function listMyReservations(status?: ReservationStatus): Promise<Reservat
 export function listReservations(params: {
   status?: ReservationStatus;
   item_q?: string;
+  member_q?: string;
   page?: number;
   page_size?: number;
 }): Promise<ReservationListResponse> {

@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
@@ -8,7 +8,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.models.catalog import Copy, CopyStatus, Item
 from app.models.loan import Loan, LoanStatus
 from app.models.reservation import Reservation, ReservationStatus
-from app.models.user import User
+from app.models.user import MemberProfile, User
 from app.services.audit import log_action
 from app.services.members import check_borrow_limit, check_no_duplicate_active_loan, require_active_member
 
@@ -90,7 +90,12 @@ def create_reservation(db: Session, *, member: User, item_id: int) -> Reservatio
         raise ConflictError("Bạn đã có yêu cầu đặt trước đang xử lý cho tài liệu này")
 
     reservation = Reservation(
-        item_id=item_id, member_user_id=member.id, status=ReservationStatus.waiting
+        item_id=item_id,
+        member_user_id=member.id,
+        status=ReservationStatus.waiting,
+        member_display_name=member.display_name,
+        member_email=member.email,
+        member_code=member.member_profile.member_code if member.member_profile else None,
     )
     db.add(reservation)
     db.commit()
@@ -156,6 +161,9 @@ def fulfill_reservation(db: Session, *, staff: User, reservation_id: int) -> Loa
         status=LoanStatus.borrowed,
         borrowed_at=now,
         due_at=now.date() + timedelta(days=settings.LOAN_PERIOD_DAYS),
+        member_display_name=member.display_name,
+        member_email=member.email,
+        member_code=member.member_profile.member_code if member.member_profile else None,
     )
     db.add(loan)
     db.flush()
@@ -194,6 +202,7 @@ def list_reservations(
     item_id: int | None = None,
     status: ReservationStatus | None = None,
     item_q: str | None = None,
+    member_q: str | None = None,
     page: int = 1,
     page_size: int = 20,
 ) -> tuple[list[Reservation], int]:
@@ -204,14 +213,29 @@ def list_reservations(
         conditions.append(Reservation.status == status)
     if item_q:
         conditions.append(Item.title.ilike(f"%{item_q}%"))
+    if member_q:
+        pattern = f"%{member_q}%"
+        conditions.append(
+            or_(
+                User.display_name.ilike(pattern),
+                User.email.ilike(pattern),
+                MemberProfile.member_code.ilike(pattern),
+            )
+        )
 
-    def _apply_join(stmt):
-        return stmt.join(Item, Reservation.item_id == Item.id) if item_q else stmt
+    def _apply_joins(stmt):
+        if item_q:
+            stmt = stmt.join(Item, Reservation.item_id == Item.id)
+        if member_q:
+            stmt = stmt.join(User, Reservation.member_user_id == User.id).outerjoin(
+                MemberProfile, MemberProfile.user_id == User.id
+            )
+        return stmt
 
-    total = db.execute(_apply_join(select(func.count(Reservation.id))).where(*conditions)).scalar_one()
+    total = db.execute(_apply_joins(select(func.count(Reservation.id))).where(*conditions)).scalar_one()
 
     stmt = (
-        _apply_join(select(Reservation))
+        _apply_joins(select(Reservation))
         .options(*_EAGER_LOAD)
         .where(*conditions)
         .order_by(Reservation.requested_at)

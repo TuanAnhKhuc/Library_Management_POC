@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 from app.models.catalog import ItemType
 from app.models.loan import LoanStatus
-from app.models.user import UserRole
+from app.models.user import User, UserRole
 
 
 class LoanCreateRequest(BaseModel):
@@ -43,11 +43,34 @@ class LoanCopySummary(BaseModel):
 
 
 class LoanMemberSummary(BaseModel):
-    user_id: int
+    # None khi tài khoản người mượn/đặt trước đã bị xoá — display_name/
+    # member_code khi đó đọc từ snapshot (Loan.member_display_name/... hoặc
+    # Reservation.member_display_name/...) thay vì quan hệ User đã mất.
+    user_id: int | None
     display_name: str
     member_code: str
 
     model_config = {"from_attributes": True}
+
+
+def build_member_summary(
+    member: User | None, *, display_name: str, email: str, member_code: str | None
+) -> LoanMemberSummary:
+    """Dựng LoanMemberSummary từ quan hệ User còn sống, hoặc fallback sang
+    snapshot đã lưu trên Loan/Reservation nếu tài khoản đó đã bị xoá
+    (member_user_id NULL sau ondelete=SET NULL) — dùng chung cho cả
+    api/loans.py và api/reservations.py."""
+    if member is not None:
+        return LoanMemberSummary(
+            user_id=member.id,
+            display_name=member.display_name,
+            member_code=member.member_profile.member_code if member.member_profile else "",
+        )
+    return LoanMemberSummary(
+        user_id=None,
+        display_name=f"{display_name} (đã xoá)",
+        member_code=member_code or "",
+    )
 
 
 class LoanProcessedBySummary(BaseModel):

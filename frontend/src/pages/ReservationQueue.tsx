@@ -19,6 +19,7 @@ const PAGE_SIZE = 15;
 
 export default function ReservationQueue() {
   const [status, setStatus] = useState<ReservationStatus | "">("");
+  const [memberQ, setMemberQ] = useState("");
   const [itemQ, setItemQ] = useState("");
   const [page, setPage] = useState(1);
 
@@ -32,6 +33,7 @@ export default function ReservationQueue() {
     setError(null);
     listReservations({
       status: status || undefined,
+      member_q: memberQ || undefined,
       item_q: itemQ || undefined,
       page,
       page_size: PAGE_SIZE,
@@ -44,14 +46,14 @@ export default function ReservationQueue() {
       .finally(() => setLoading(false));
   }
 
-  useEffect(reload, [status, itemQ, page]);
+  useEffect(reload, [status, memberQ, itemQ, page]);
 
   // Poll định kỳ: vừa đồng bộ số liệu, vừa tự tạo request đọc kích hoạt
   // lazy-check hết hạn giữ chỗ ở backend, cùng cơ chế với LoanQueue.tsx.
   useEffect(() => {
     const interval = setInterval(reload, 20000);
     return () => clearInterval(interval);
-  }, [status, itemQ, page]);
+  }, [status, memberQ, itemQ, page]);
 
   async function handleFulfill(reservationId: number) {
     await fulfillReservation(reservationId);
@@ -68,6 +70,15 @@ export default function ReservationQueue() {
       </div>
 
       <div className="mb-4 flex flex-wrap gap-3 rounded-xl bg-white p-4 shadow-sm">
+        <input
+          placeholder="Tìm theo tên/email/mã thành viên..."
+          value={memberQ}
+          onChange={(e) => {
+            setPage(1);
+            setMemberQ(e.target.value);
+          }}
+          className="min-w-[220px] flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm"
+        />
         <input
           placeholder="Tìm theo tên tài liệu..."
           value={itemQ}

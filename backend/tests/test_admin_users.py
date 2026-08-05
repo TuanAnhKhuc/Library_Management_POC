@@ -1,5 +1,6 @@
 from sqlalchemy import select
 
+from app.models.loan import Loan
 from app.models.user import User
 
 
@@ -173,6 +174,106 @@ def test_admin_cannot_delete_user_with_loan_history(client, admin_headers, stude
 
     # tài khoản vẫn còn nguyên, không bị xoá dở dang
     assert client.get(f"/admin/users/{user.id}", headers=admin_headers).status_code == 200
+
+
+def test_admin_deletes_user_with_fully_returned_loan_history(
+    client, admin_headers, student_headers, db_session
+):
+    user = db_session.execute(
+        select(User).where(User.email == "student-fixture@example.com")
+    ).scalar_one()
+    original_display_name = user.display_name
+
+    item = client.post(
+        "/items",
+        json={"type": "book", "title": "Sách đã trả xong", "author_ids": [], "category_ids": []},
+        headers=admin_headers,
+    ).json()
+    client.post(f"/items/{item['id']}/copies", json={"barcode": "DEL-SETTLED-001"}, headers=admin_headers)
+    loan_id = client.post(
+        "/loans/request", json={"item_id": item["id"]}, headers=student_headers
+    ).json()["id"]
+    client.post(f"/loans/{loan_id}/approve", headers=admin_headers)
+    client.post(f"/loans/{loan_id}/return", json={}, headers=admin_headers)
+
+    resp = client.delete(f"/admin/users/{user.id}", headers=admin_headers)
+    assert resp.status_code == 204
+    assert client.get(f"/admin/users/{user.id}", headers=admin_headers).status_code == 404
+
+    db_session.expire_all()
+    loan = db_session.get(Loan, loan_id)
+    assert loan is not None
+    assert loan.member_user_id is None
+    assert loan.member_display_name == original_display_name
+
+
+def test_admin_cannot_delete_user_with_active_reservation(
+    client, admin_headers, student_headers, db_session
+):
+    item_id = client.post(
+        "/items",
+        json={"type": "book", "title": "Sách chờ đặt trước", "author_ids": [], "category_ids": []},
+        headers=admin_headers,
+    ).json()["id"]
+    client.post(f"/items/{item_id}/copies", json={"barcode": "DEL-ACTIVE-001"}, headers=admin_headers)
+    loan_id = client.post(
+        "/loans/request", json={"item_id": item_id}, headers=student_headers
+    ).json()["id"]
+    client.post(f"/loans/{loan_id}/approve", headers=admin_headers)
+
+    client.post(
+        "/auth/register",
+        json={
+            "email": "waiter-for-delete-test@example.com",
+            "password": "testpass123",
+            "display_name": "Waiter For Delete Test",
+            "role": "student",
+        },
+    )
+    token = client.post(
+        "/auth/login",
+        json={"email": "waiter-for-delete-test@example.com", "password": "testpass123"},
+    ).json()["access_token"]
+    waiter_headers = {"Authorization": f"Bearer {token}"}
+
+    client.post("/reservations", json={"item_id": item_id}, headers=waiter_headers)
+
+    waiter = db_session.execute(
+        select(User).where(User.email == "waiter-for-delete-test@example.com")
+    ).scalar_one()
+
+    resp = client.delete(f"/admin/users/{waiter.id}", headers=admin_headers)
+    assert resp.status_code == 409
+    assert client.get(f"/admin/users/{waiter.id}", headers=admin_headers).status_code == 200
+
+
+def test_loan_queue_shows_snapshot_after_member_deleted(
+    client, admin_headers, student_headers, db_session
+):
+    user = db_session.execute(
+        select(User).where(User.email == "student-fixture@example.com")
+    ).scalar_one()
+
+    item = client.post(
+        "/items",
+        json={"type": "book", "title": "Sách hiển thị sau khi xoá", "author_ids": [], "category_ids": []},
+        headers=admin_headers,
+    ).json()
+    client.post(f"/items/{item['id']}/copies", json={"barcode": "DEL-SNAPSHOT-001"}, headers=admin_headers)
+    loan_id = client.post(
+        "/loans/request", json={"item_id": item["id"]}, headers=student_headers
+    ).json()["id"]
+    client.post(f"/loans/{loan_id}/approve", headers=admin_headers)
+    client.post(f"/loans/{loan_id}/return", json={}, headers=admin_headers)
+
+    client.delete(f"/admin/users/{user.id}", headers=admin_headers)
+
+    resp = client.get("/loans", params={"item_q": "Sách hiển thị sau khi xoá"}, headers=admin_headers)
+    assert resp.status_code == 200
+    rows = resp.json()["items"]
+    assert len(rows) == 1
+    assert rows[0]["member"]["user_id"] is None
+    assert "(đã xoá)" in rows[0]["member"]["display_name"]
 
 
 def test_librarian_forbidden_from_deleting_user(client, librarian_headers, admin_headers):

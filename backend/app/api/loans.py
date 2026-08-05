@@ -12,13 +12,13 @@ from app.schemas.loan import (
     LoanCreateRequest,
     LoanItemSummary,
     LoanListResponse,
-    LoanMemberSummary,
     LoanOut,
     LoanPendingSummary,
     LoanProcessedBySummary,
     LoanRejectRequest,
     LoanReturnRequest,
     LoanWalkinCreate,
+    build_member_summary,
 )
 from app.services import loans as loan_service
 
@@ -35,10 +35,11 @@ def _to_loan_out(loan: Loan) -> LoanOut:
         status=loan.status,
         item=LoanItemSummary.model_validate(loan.copy.item),
         book_copy=LoanCopySummary.model_validate(loan.copy),
-        member=LoanMemberSummary(
-            user_id=loan.member.id,
-            display_name=loan.member.display_name,
-            member_code=loan.member.member_profile.member_code if loan.member.member_profile else "",
+        member=build_member_summary(
+            loan.member,
+            display_name=loan.member_display_name,
+            email=loan.member_email,
+            member_code=loan.member_code,
         ),
         requested_at=loan.requested_at,
         borrowed_at=loan.borrowed_at,

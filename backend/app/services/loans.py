@@ -142,6 +142,9 @@ def request_loan(db: Session, *, member: User, item_id: int, note: str | None) -
         requested_by_user_id=member.id,
         status=LoanStatus.requested,
         member_note=note,
+        member_display_name=member.display_name,
+        member_email=member.email,
+        member_code=member.member_profile.member_code if member.member_profile else None,
     )
     db.add(loan)
     db.flush()  # cần loan xuất hiện trong nhóm "requested" được đếm bên dưới
@@ -186,6 +189,9 @@ def create_walkin_loan(
         borrowed_at=now,
         due_at=due_at or (now.date() + timedelta(days=settings.LOAN_PERIOD_DAYS)),
         staff_note=note,
+        member_display_name=member.display_name,
+        member_email=member.email,
+        member_code=member.member_profile.member_code if member.member_profile else None,
     )
     db.add(loan)
     db.flush()
@@ -321,7 +327,11 @@ def list_loans(
 
     def _apply_joins(stmt):
         stmt = stmt.join(Copy, Loan.copy_id == Copy.id).join(Item, Copy.item_id == Item.id)
-        stmt = stmt.join(User, Loan.member_user_id == User.id)
+        # outerjoin (không phải join) — member_user_id có thể NULL nếu tài
+        # khoản mượn đã bị xoá (xem services/members.py::
+        # has_active_borrowing_activity); INNER JOIN sẽ làm biến mất hẳn
+        # những phiếu mượn đó khỏi danh sách.
+        stmt = stmt.outerjoin(User, Loan.member_user_id == User.id)
         if joins_member_profile:
             stmt = stmt.outerjoin(MemberProfile, MemberProfile.user_id == User.id)
         return stmt
