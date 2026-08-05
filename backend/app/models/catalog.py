@@ -29,6 +29,11 @@ class CopyStatus(str, enum.Enum):
     lost = "lost"
     damaged = "damaged"
     reserved = "reserved"
+    # Đang giữ riêng cho người đầu hàng đợi đặt trước đến lấy — khác với
+    # "reserved" (hold tạm trong lúc phiếu mượn chờ duyệt). Chỉ hệ thống mới
+    # được chuyển sang trạng thái này (services/reservations.py), không cho
+    # staff tự set tay. Xem Architecture wiki mục thiết kế reservation.
+    on_hold = "on_hold"
 
 
 class Author(Base):

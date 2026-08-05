@@ -11,6 +11,7 @@ from app.models.catalog import (
     ItemType,
 )
 from app.models.loan import Loan, LoanStatus
+from app.models.reservation import Reservation, ReservationStatus
 from app.models.user import AuthIdentity, MemberProfile, User
 
 __all__ = [
@@ -28,5 +29,7 @@ __all__ = [
     "DigitalResource",
     "Loan",
     "LoanStatus",
+    "Reservation",
+    "ReservationStatus",
     "AuditLog",
 ]

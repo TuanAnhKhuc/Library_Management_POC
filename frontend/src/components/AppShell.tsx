@@ -1,5 +1,6 @@
 import {
   BookMarked,
+  CalendarClock,
   Clock,
   ClipboardList,
   FolderTree,
@@ -107,12 +108,20 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </span>
         </NavLink>
         {isBorrower && (
-          <NavLink to="/loans/me" className={navLinkClass}>
-            <span className="inline-flex items-center gap-1.5">
-              <BookMarked size={16} />
-              Sách của tôi
-            </span>
-          </NavLink>
+          <>
+            <NavLink to="/loans/me" className={navLinkClass}>
+              <span className="inline-flex items-center gap-1.5">
+                <BookMarked size={16} />
+                Sách của tôi
+              </span>
+            </NavLink>
+            <NavLink to="/reservations/me" className={navLinkClass}>
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarClock size={16} />
+                Đặt trước của tôi
+              </span>
+            </NavLink>
+          </>
         )}
         {isAdminLike && (
           <>
@@ -154,6 +163,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
                     {pendingCount}
                   </span>
                 )}
+              </span>
+            </NavLink>
+            <NavLink to="/admin/reservations" className={navLinkClass}>
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarClock size={16} />
+                Hàng đợi đặt trước
               </span>
             </NavLink>
           </>

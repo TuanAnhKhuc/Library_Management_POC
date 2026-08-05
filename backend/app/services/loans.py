@@ -7,8 +7,14 @@ from app.core.config import settings
 from app.core.errors import ConflictError, NotFoundError
 from app.models.catalog import Copy, CopyStatus, Item
 from app.models.loan import Loan, LoanStatus
-from app.models.user import MemberProfile, MemberStatus, User
+from app.models.user import MemberProfile, User
 from app.services.audit import log_action
+from app.services.members import (
+    check_borrow_limit as _check_borrow_limit,
+    check_no_duplicate_active_loan as _check_no_duplicate_active_loan,
+    require_active_member as _require_active_member,
+)
+from app.services.reservations import offer_copy_to_next_in_queue
 
 _ACTIVE_STATUSES = (LoanStatus.requested, LoanStatus.borrowed)
 
@@ -24,39 +30,6 @@ def get_active_loan_for_copy(copy: Copy) -> Loan | None:
     """Trả về phiếu mượn đang requested/borrowed của copy (nếu có), dựa trên
     copy.loans đã load sẵn — không tự query DB, caller cần eager-load trước."""
     return next((loan for loan in copy.loans if loan.status in _ACTIVE_STATUSES), None)
-
-
-def _require_active_member(member: User) -> None:
-    profile = member.member_profile
-    if profile is None:
-        raise ConflictError("User is not a borrowing member")
-    if profile.status != MemberStatus.active:
-        raise ConflictError("Member account is suspended")
-
-
-def _check_borrow_limit(db: Session, member: User) -> None:
-    profile = member.member_profile
-    active_count = db.execute(
-        select(func.count(Loan.id)).where(
-            Loan.member_user_id == member.id, Loan.status.in_(_ACTIVE_STATUSES)
-        )
-    ).scalar_one()
-    if active_count >= profile.borrow_limit:
-        raise ConflictError("Đã đạt giới hạn số sách được mượn")
-
-
-def _check_no_duplicate_active_loan(db: Session, member_user_id: int, item_id: int) -> None:
-    existing = db.execute(
-        select(Loan)
-        .join(Copy, Loan.copy_id == Copy.id)
-        .where(
-            Loan.member_user_id == member_user_id,
-            Copy.item_id == item_id,
-            Loan.status.in_(_ACTIVE_STATUSES),
-        )
-    ).first()
-    if existing is not None:
-        raise ConflictError("Bạn đã có phiếu mượn đang xử lý cho tài liệu này")
 
 
 def _pending_requests_for_item(db: Session, item_id: int) -> list[Loan]:
@@ -380,6 +353,9 @@ def return_loan(db: Session, *, staff: User, loan_id: int, note: str | None) -> 
     if note:
         loan.staff_note = note
     loan.copy.status = CopyStatus.available
+    # Có ai đang chờ đầu hàng đợi đặt trước cho đầu sách này thì giữ ngay
+    # bản sao vừa trả cho họ thay vì để available — xem services/reservations.py.
+    offer_copy_to_next_in_queue(db, item_id=loan.copy.item_id, copy=loan.copy)
     log_action(
         db, staff, "loan.return", target_type="loan", target_id=loan.id,
         detail=f"barcode {loan.copy.barcode}",

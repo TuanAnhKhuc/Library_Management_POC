@@ -46,6 +46,12 @@ class Settings(BaseSettings):
     AUTO_APPROVE_POPULARITY_WINDOW_DAYS: int = 90
     AUTO_APPROVE_POPULARITY_THRESHOLD: int = 3
 
+    # Hàng đợi giữ chỗ khi hết bản sao trống (services/reservations.py). Thời
+    # gian tối đa giữ 1 bản sao cho người đầu hàng trước khi tự nhường người
+    # kế tiếp — lazy-check (maybe_expire_reservation), không cron, cùng
+    # pattern với Loan.auto_approve_at.
+    RESERVATION_PICKUP_HOURS: int = 72
+
     MAX_BULK_IMPORT_ROWS: int = 500
 
     # Trích xuất metadata từ PDF lúc thêm sách/tài liệu (xem
